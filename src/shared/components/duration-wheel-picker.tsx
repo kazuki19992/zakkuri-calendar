@@ -153,6 +153,19 @@ function WheelColumn({ kind, unit, options, selected, onSelect }: Readonly<{
   const theme = useTheme();
   const scrollView = useRef<ComponentRef<typeof ScrollView>>(null);
   const [initialOffset] = useState(() => ({ x: 0, y: options.indexOf(selected) * ITEM_HEIGHT }));
+  const viewportHeight = useRef(0);
+  const contentHeight = useRef(0);
+  const positioned = useRef(false);
+
+  const positionAfterLayout = () => {
+    const scroll = scrollView.current;
+    const y = options.indexOf(selected) * ITEM_HEIGHT;
+    if (positioned.current || !scroll || viewportHeight.current <= 0
+      || contentHeight.current <= 0 || y > contentHeight.current - viewportHeight.current) return;
+    // 初期offsetだけでは、ネイティブの内容が計測される前に位置が丸められることがある。
+    positioned.current = true;
+    scroll.scrollTo({ y, animated: false });
+  };
 
   const selectAtOffset = (offset: number) => {
     const index = clamp(Math.round(offset / ITEM_HEIGHT), 0, options.length - 1);
@@ -164,6 +177,15 @@ function WheelColumn({ kind, unit, options, selected, onSelect }: Readonly<{
       <ScrollView ref={scrollView} testID={`duration-wheel.${kind}`}
         nestedScrollEnabled snapToInterval={ITEM_HEIGHT} decelerationRate="fast" showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.wheelContent} contentOffset={initialOffset}
+        onLayout={({ nativeEvent }) => {
+          viewportHeight.current = nativeEvent.layout.height;
+          positionAfterLayout();
+        }}
+        onContentSizeChange={(_, height) => {
+          contentHeight.current = height;
+          positionAfterLayout();
+        }}
+        onScrollBeginDrag={() => { positioned.current = true; }}
         onScrollEndDrag={({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
           selectAtOffset(nativeEvent.targetContentOffset?.y ?? nativeEvent.contentOffset.y);
         }}
@@ -172,6 +194,7 @@ function WheelColumn({ kind, unit, options, selected, onSelect }: Readonly<{
           <Pressable key={item} testID={`duration-wheel.${kind}-option-${item}`} accessibilityRole="button"
             accessibilityLabel={`${item}${unit}`} accessibilityState={{ selected: item === selected }}
             onPress={() => {
+              positioned.current = true;
               scrollView.current?.scrollTo({ y: index * ITEM_HEIGHT, animated: false });
               if (item !== selected) onSelect(item);
             }} style={styles.wheelItem}>

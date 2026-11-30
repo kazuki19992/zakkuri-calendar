@@ -1,5 +1,5 @@
 import { act, fireEvent, render, userEvent } from '@testing-library/react-native';
-import { useState } from 'react';
+import { useImperativeHandle, useState, type ComponentProps, type ComponentRef } from 'react';
 import { Animated, Keyboard, StyleSheet, Text } from 'react-native';
 import { Colors } from '@/constants/theme';
 import { CalendarAppearanceContext } from '@/hooks/calendar-appearance-context';
@@ -225,6 +225,46 @@ describe('予定編集の基本項目', () => {
     const updatedEndRow = view.getByRole('button', { name: '終了時刻 11:00' });
     await fireEvent.press(updatedEndRow);
     expect(view.queryByTestId('event-editor.end-time-picker')).toBeNull();
+  });
+
+  it('タブ切替後の終了時刻ホイールは、内容の計測後に現在値の23時へ位置を合わせる', async () => {
+    const reactNative = jest.requireActual<typeof import('react-native')>('react-native');
+    const { ScrollView } = reactNative;
+    const scrollTo = jest.fn();
+    function ScrollProbe({ ref, ...props }: ComponentProps<typeof ScrollView>) {
+      useImperativeHandle(ref, () => ({ scrollTo } as unknown as ComponentRef<typeof ScrollView>));
+      return <ScrollView {...props} />;
+    }
+    const scrollPort = jest.spyOn(reactNative as { readonly ScrollView: unknown }, 'ScrollView', 'get')
+      .mockReturnValue(ScrollProbe);
+    const onEndTimeChange = jest.fn();
+    const fields = (editorTab: 'fuzzy' | 'exact', endTime: string) => (
+      <EventDateTimeFields editorTab={editorTab} isAllDay={false} isDateEditable disabled={false}
+        startDate="2026-11-26" startTime="22:00" endDate="2026-11-26" endTime={endTime}
+        onAllDayChange={jest.fn()} onStartDateChange={jest.fn()} onStartTimeChange={jest.fn()}
+        onEndDateChange={jest.fn()} onEndTimeChange={onEndTimeChange} />
+    );
+    try {
+      const view = await render(fields('fuzzy', '10:00'));
+      await view.rerender(fields('exact', '23:00'));
+      await fireEvent.press(view.getByRole('button', { name: '終了時刻 23:00' }));
+      const wheel = view.getByTestId('duration-wheel.hours');
+      expect(wheel.props.contentOffset.y).toBe(23 * 44);
+      await fireEvent(wheel, 'layout', { nativeEvent: { layout: { height: 220 } } });
+      await fireEvent(wheel, 'contentSizeChange', 100, 660);
+      expect(scrollTo).not.toHaveBeenCalled();
+      await fireEvent(wheel, 'contentSizeChange', 100, 1232);
+      expect(scrollTo).toHaveBeenCalledWith({ y: 23 * 44, animated: false });
+      expect(onEndTimeChange).not.toHaveBeenCalled();
+
+      await fireEvent(wheel, 'scrollEndDrag', { nativeEvent: { contentOffset: { y: 22 * 44 } } });
+      expect(onEndTimeChange).toHaveBeenCalledWith('22:00');
+      scrollTo.mockClear();
+      await fireEvent(wheel, 'contentSizeChange', 100, 1232);
+      expect(scrollTo).not.toHaveBeenCalled();
+    } finally {
+      scrollPort.mockRestore();
+    }
   });
 
   it('終日のトグルはアプリのアクセント変更に追随する', async () => {

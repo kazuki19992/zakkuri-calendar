@@ -11,6 +11,12 @@ jest.mock('@/features/notifications/notification-context', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   return { NotificationProvider: ({children}: {children: React.ReactNode}) => React.createElement(View, {testID:'notification-provider'}, children) };
 });
+jest.mock('@/features/external-calendars/external-calendars-provider', () => {
+  const React = jest.requireActual<typeof import('react')>('react');
+  const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+  return { ExternalCalendarsProvider: ({ children }: { children: React.ReactNode }) =>
+    React.createElement(View, { testID: 'external-calendars-provider' }, children) };
+});
 jest.mock('@/global.css', () => ({}));
 
 jest.mock('react-native-gesture-handler', () => {
@@ -72,13 +78,14 @@ jest.mock('@/features/calendar/calendar-refresh-context', () => {
 });
 
 describe('ルートレイアウト', () => {
-  it.each(['/events/new', '/events/event-1'])('直接起動した%sにもカレンダーへの戻り先を保持する', async (path) => {
+  it.each(['/events/new', '/events/event-1', '/events/external/event-1'])('直接起動した%sにもカレンダーへの戻り先を保持する', async (path) => {
     const { Stack: RouterStack } = jest.requireActual<typeof import('expo-router')>('expo-router');
     const view = await renderRouter({
       _layout: { default: () => <RouterStack />, unstable_settings: rootLayout.unstable_settings },
       index: () => null,
       'events/new': () => null,
       'events/[id]': () => null,
+      'events/external/[id]': () => null,
     }, { initialUrl: path });
 
     expect(view.getPathname()).toBe(path);
@@ -98,8 +105,10 @@ describe('ルートレイアウト', () => {
 
     expect(calendarRefreshProvider.parent).toBe(databaseProvider);
     expect(notificationProvider.parent).toBe(calendarRefreshProvider);
-    expect(stack.parent).toBe(notificationProvider);
-    for (const route of ['events/new', 'events/[id]', 'events/detail/[id]']) {
+    const externalCalendarsProvider = screen.getByTestId('external-calendars-provider');
+    expect(externalCalendarsProvider.parent).toBe(notificationProvider);
+    expect(stack.parent).toBe(externalCalendarsProvider);
+    for (const route of ['events/new', 'events/[id]', 'events/detail/[id]', 'events/external/[id]']) {
       expect(screen.getByTestId(`stack-screen.${route}`).props).toMatchObject(
         Platform.OS === 'ios'
           ? { presentation: 'formSheet', sheetAllowedDetents: [0.96] }
@@ -107,6 +116,7 @@ describe('ルートレイアウト', () => {
       );
     }
     expect(screen.getByTestId('stack-screen.settings/temporal/index')).toHaveProp('title', 'ざっくり時間のカスタム');
+    expect(screen.getByTestId('stack-screen.settings/external-calendars')).toHaveProp('title', '外部カレンダー');
     expect(screen.getByTestId('stack-screen.settings').props).toMatchObject({
       headerShown: true,
       title: '設定',

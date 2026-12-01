@@ -1,12 +1,12 @@
 import { Spacing } from '@/constants/theme';
 import { StyleSheet, View } from 'react-native';
-import type { CalendarSnapshotInput } from '../calendar-snapshot';
+import type { CalendarExternalEvents, CalendarSnapshotInput } from '../calendar-snapshot';
 import { useDayCalendar } from '../hooks/use-day-calendar';
 import { DayCalendarScreen } from '../screens/day-calendar-screen';
 
 export function CalendarDayPreview({ date, input }: Readonly<{
   date: string;
-  input: CalendarSnapshotInput & Readonly<{ refreshRevision?: number }>;
+  input: CalendarSnapshotInput & Readonly<{ refreshRevision?: number; externalEvents?: CalendarExternalEvents }>;
 }>) {
   const state = useDayCalendar({ ...input, date });
 

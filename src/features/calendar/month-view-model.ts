@@ -1,5 +1,6 @@
+import { calendarEventSourceLabel, type ExternalEventLocation } from './calendar-event-actions';
 import {deadlineWarningLabel} from '@/domain/calendar/relative-recurrence';
-import type { EventOccurrence } from '@/domain/calendar/event-occurrence';
+import { type CalendarDisplayOccurrence } from './external-calendar-occurrence';
 import { type EventColorId } from '@/constants/event-colors';
 import type { MonthGridDate } from '@/domain/calendar/month';
 import type { TemporalDefinition } from '@/domain/temporal/temporal-definition';
@@ -37,6 +38,7 @@ export type MonthEventSegmentViewModel = Readonly<{
   id: string;
   eventId: string;
   originalOccurrenceDate?: string;
+  externalEvent?: ExternalEventLocation;
   weekIndex: number;
   lane: number;
   startWeekday: number;
@@ -60,21 +62,21 @@ export type MonthWeekViewModel = Readonly<{
   segments: readonly MonthEventSegmentViewModel[];
 }>;
 
-function getOccurrenceTemporalLabel(occurrence: EventOccurrence, labels: ReadonlyMap<string, string>): string {
+function getOccurrenceTemporalLabel(occurrence: CalendarDisplayOccurrence, labels: ReadonlyMap<string, string>): string {
   const { event } = occurrence;
   if (event.temporalType === 'exact') return event.startTime;
   if (event.temporalType === 'allDay') return '終日';
   const label=labels.get(event.temporalDefinitionId)??'ざっくり';const warning=deadlineWarningLabel(event);return warning?`${label}・${warning}`:label;
 }
 
-function getSegmentPriority(occurrence: EventOccurrence): number {
+function getSegmentPriority(occurrence: CalendarDisplayOccurrence): number {
   if (occurrence.occurrenceStartDate < occurrence.occurrenceThroughDate) return 0;
   return occurrence.event.temporalType === 'allDay' ? 1 : 2;
 }
 
 export function createMonthWeekViewModels(input: Readonly<{
   grid: readonly MonthGridDate[];
-  occurrences: readonly EventOccurrence[];
+  occurrences: readonly CalendarDisplayOccurrence[];
   definitionLabels: ReadonlyMap<string, string>;
   definitions?: ReadonlyMap<string, TemporalDefinition>;
 }>): readonly MonthWeekViewModel[] {
@@ -123,6 +125,7 @@ export function createMonthWeekViewModels(input: Readonly<{
         && occurrence.occurrenceStartDate < occurrence.occurrenceThroughDate;
       segments.push({
         id: occurrence.key,
+        ...(occurrence.externalEvent === undefined ? {} : { externalEvent: occurrence.externalEvent }),
         eventId,
         ...(occurrence.occurrenceIdentity === null ? {} : { originalOccurrenceDate: occurrence.occurrenceIdentity.originalOccurrenceDate }),
         weekIndex,
@@ -135,9 +138,9 @@ export function createMonthWeekViewModels(input: Readonly<{
         continuesFromPreviousWeek,
         continuesToNextWeek,
         colorId: occurrence.event.colorId,
-        title: deadlineWarningLabel(occurrence.event)?`要確認・${occurrence.event.title}`:occurrence.event.title,
+        title: occurrence.event.temporalType === 'fuzzy' && deadlineWarningLabel(occurrence.event) ? `要確認・${occurrence.event.title}` : occurrence.event.title,
         temporalLabel,
-        accessibilityLabel: [occurrence.event.title, temporalLabel, occurrence.occurrenceStartDate < occurrence.occurrenceThroughDate ? '複数日にまたがる予定' : null, occurrence.isRecurring ? '繰り返し予定' : null].filter((value): value is string => value !== null).join('、'),
+        accessibilityLabel: [occurrence.event.title, calendarEventSourceLabel(occurrence.externalEvent), temporalLabel, occurrence.occurrenceStartDate < occurrence.occurrenceThroughDate ? '複数日にまたがる予定' : null, occurrence.isRecurring ? '繰り返し予定' : null].filter((value): value is string => value !== null).join('、'),
         isFuzzyRange,
         alignLabelToEnd: isFuzzyRange && definition.key === 'this_week' && endsInWeek,
         opacityStops: isFuzzyRange
@@ -187,7 +190,7 @@ export function createMonthDayViewModels(input: Readonly<{
   grid: readonly MonthGridDate[];
   selectedDate: string;
   today: string;
-  occurrences: readonly EventOccurrence[];
+  occurrences: readonly CalendarDisplayOccurrence[];
   holidayCoverage: readonly HolidayRangeCoverage[];
   definitionLabels?: ReadonlyMap<string, string>;
 }>): readonly MonthDayViewModel[] {

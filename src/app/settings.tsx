@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useCalendarBackupWriter, useRepositories } from '@/data/sqlite/app-database-provider';
 import { useCalendarRefresh } from '@/features/calendar/calendar-refresh-context';
+import { useExternalCalendars } from '@/features/external-calendars/external-calendars-provider';
 import { useCalendarBackup } from '@/features/settings/hooks/use-calendar-backup';
 import { useNotifications } from '@/features/notifications/notification-context';
 import { useDefaultExactDurationSettings } from '@/features/settings/hooks/use-default-exact-duration-settings';
@@ -17,6 +18,7 @@ export default function SettingsRoute() {
   const router = useRouter();
   const { settings } = useRepositories();
   const notificationRuntime = useNotifications();
+  const { enabled: externalCalendarsEnabled } = useExternalCalendars();
   const writeBackup = useCalendarBackupWriter();
   const backup = useCalendarBackup(writeBackup);
   const { notifyChanged } = useCalendarRefresh();
@@ -30,6 +32,7 @@ export default function SettingsRoute() {
   return (
     <SettingsScreen onOpenTemporalSettings={() => router.push('/settings/temporal')}
       onOpenNotificationSettings={() => router.push('/settings/notifications')}
+      onOpenExternalCalendarSettings={externalCalendarsEnabled ? () => router.push('/settings/external-calendars') : undefined}
       backup={backup}
       notificationStatus={notificationPermissionLabel(notificationRuntime.state.permission)}
       version={Constants.expoConfig?.version} duration={duration} weekStart={weekStart} holidays={holidays}

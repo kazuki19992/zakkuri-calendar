@@ -1,3 +1,4 @@
+import { calendarEventDisplayTitle, getCalendarEventAction, type CalendarEventActions } from '../calendar-event-actions';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { getEventColor } from '@/constants/event-colors';
@@ -23,12 +24,13 @@ function withOpacity(color: string, opacity: number): string {
   return color;
 }
 
-export function MonthWeekEventLayer({ week, onOpenDay, onEditEvent, savedEvent, headerHeight }: Readonly<{
+export function MonthWeekEventLayer({ week, onOpenDay, onEditEvent, onOpenExternalEvent, savedEvent, headerHeight }: Readonly<{
   week: MonthWeekViewModel;
   headerHeight: number;
   savedEvent?: SavedCalendarEvent | null;
   onOpenDay(date: string): void;
   onEditEvent?(id: string, originalOccurrenceDate?: string): void;
+  onOpenExternalEvent?: CalendarEventActions['onOpenExternalEvent'];
 }>) {
   const theme = useTheme();
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
@@ -46,12 +48,13 @@ export function MonthWeekEventLayer({ week, onOpenDay, onEditEvent, savedEvent, 
             const labelColor = isOpaque || hasOpaqueEnd ? eventText : theme.text;
             const edges = [item.startsInWeek && styles.start, item.endsInWeek && styles.end];
             const testID = `month-calendar.event-block.${item.id}`;
-            const isSaved = savedEvent?.id === item.eventId
+            const isSaved = item.externalEvent === undefined && savedEvent?.id === item.eventId
               && week.days.slice(item.startWeekday, item.startWeekday + item.spanDays).some((day) => day.date === savedEvent.date);
+            const title = calendarEventDisplayTitle(item, item.spanDays === 1);
             return (
               <Pressable key={item.id} testID={testID}
                 accessibilityRole="button" accessibilityLabel={item.accessibilityLabel}
-                onPress={() => item.originalOccurrenceDate === undefined ? onEditEvent?.(item.eventId) : onEditEvent?.(item.eventId, item.originalOccurrenceDate)}
+                onPress={getCalendarEventAction(item, { onEditEvent, onOpenExternalEvent })}
                 style={({ pressed }) => [styles.block, blockStyle(item), edges,
                   isOpaque && { backgroundColor: color }, pressed && styles.pressed]}
               >
@@ -68,7 +71,7 @@ export function MonthWeekEventLayer({ week, onOpenDay, onEditEvent, savedEvent, 
                   styles.label,
                   { color: labelColor },
                   item.alignLabelToEnd && styles.labelAlignEnd,
-                ]}>{item.spanDays === 1 ? item.title : `${item.temporalLabel} ${item.title}`}</Text>
+                ]}>{item.spanDays === 1 || item.externalEvent !== undefined ? title : `${item.temporalLabel} ${title}`}</Text>
               </Pressable>
             );
           })}

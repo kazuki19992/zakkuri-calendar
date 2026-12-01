@@ -1,3 +1,4 @@
+import type { CalendarEventActions } from '../calendar-event-actions';
 import { Spacing, Typography } from '@/constants/theme';
 import { useState, type ReactNode } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -32,11 +33,12 @@ const timelineEntering = new Keyframe({
   100: { opacity: 1, transform: [{ scale: 1 }] },
 }).duration(200);
 
-export function CalendarScreen({ state, onAddEvent, onEditEvent, onCreateExactAt, onOpenSettings, renderDayPreview, savedEvent }: Readonly<{
+export function CalendarScreen({ state, onAddEvent, onEditEvent, onOpenExternalEvent, onCreateExactAt, onOpenSettings, renderDayPreview, savedEvent }: Readonly<{
   state: CalendarViewState;
   savedEvent?: SavedCalendarEvent | null;
   onAddEvent(date: string): void;
   onEditEvent?(id: string, originalOccurrenceDate?: string): void;
+  onOpenExternalEvent?: CalendarEventActions['onOpenExternalEvent'];
   onCreateExactAt?(date: string, startTime: string): void;
   onOpenSettings?(): void;
   renderDayPreview?(date: string): ReactNode;
@@ -96,7 +98,7 @@ export function CalendarScreen({ state, onAddEvent, onEditEvent, onCreateExactAt
   const swipeContent = (
     <MonthGrid days={state.monthDays} weekModels={state.monthWeeks} onSelectDate={(date) => void state.selectDate(date)}
       onOpenDay={(date) => void state.showDay(date)} renderDayPreview={renderDayPreview}
-      onEditEvent={onEditEvent} savedEvent={savedEvent} />
+      onEditEvent={onEditEvent} onOpenExternalEvent={onOpenExternalEvent} savedEvent={savedEvent} />
   );
 
   return (
@@ -174,7 +176,7 @@ export function CalendarScreen({ state, onAddEvent, onEditEvent, onCreateExactAt
               translateX={carousel.translateX}
               panHandlers={carousel.panHandlers}
               onCarouselLayout={carousel.onLayout}
-              onEditEvent={onEditEvent}
+              onEditEvent={onEditEvent} onOpenExternalEvent={onOpenExternalEvent}
               onCreateExactAt={onCreateExactAt}
               renderBottomBar={bottomBar}
             />

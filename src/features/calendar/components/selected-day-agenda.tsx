@@ -1,3 +1,4 @@
+import { calendarEventDisplayTitle, getCalendarEventAction, type CalendarEventActions } from '../calendar-event-actions';
 import { Radii, Spacing, Typography } from '@/constants/theme';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
@@ -11,6 +12,7 @@ export type SelectedDayAgendaProps = Readonly<{
   items: readonly AgendaItemViewModel[];
   isPreview?: boolean;
   onEditEvent?(id: string, originalOccurrenceDate?: string): void;
+  onOpenExternalEvent?: CalendarEventActions['onOpenExternalEvent'];
 }>;
 
 function formatSelectedDate(date: string): string {
@@ -24,6 +26,7 @@ export function SelectedDayAgenda({
   holidaySupport,
   items,
   onEditEvent,
+  onOpenExternalEvent,
   isPreview = false,
 }: SelectedDayAgendaProps) {
   const theme = useTheme();
@@ -42,21 +45,19 @@ export function SelectedDayAgenda({
     if (isPreview) return (
       <View key={item.id} testID={testID} accessible accessibilityLabel={item.accessibilityLabel}
         style={[styles.previewItem, { height: rowHeight, borderTopColor: theme.calendarBorder }]}>
-        <Text numberOfLines={1} style={[styles.previewItemTitle, { color: theme.text }]}>{item.title}</Text>
+        <Text numberOfLines={1} style={[styles.previewItemTitle, { color: theme.text }]}>{calendarEventDisplayTitle(item)}</Text>
         <Text numberOfLines={1} style={[styles.itemMeta, { color: theme.textSecondary }]}>{item.temporalLabel}</Text>
       </View>
     );
     return (
       <Pressable key={item.id} testID={testID} accessibilityRole="button" accessibilityLabel={item.accessibilityLabel}
-        onPress={() => item.originalOccurrenceDate === undefined
-          ? onEditEvent?.(item.eventId)
-          : onEditEvent?.(item.eventId, item.originalOccurrenceDate)}
+        onPress={getCalendarEventAction(item, { onEditEvent, onOpenExternalEvent })}
         style={[
           styles.item,
           item.kind === 'fuzzyRange' && { borderColor: theme.calendarAccent },
           item.kind === 'fuzzyRange' && styles.fuzzyRangeItem,
         ]}>
-        <Text style={[styles.itemTitle, { color: theme.text }]}>{item.title}</Text>
+        <Text style={[styles.itemTitle, { color: theme.text }]}>{calendarEventDisplayTitle(item)}</Text>
         <Text style={[styles.itemMeta, { color: theme.textSecondary }]}>{item.temporalLabel}</Text>
       </Pressable>
     );

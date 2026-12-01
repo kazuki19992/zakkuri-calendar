@@ -917,3 +917,19 @@ describe('2日カレンダー表示コンポーネント', () => {
   });
 
 });
+
+it('端末にある日跨ぎ予定をタップすると、開始日の閲覧専用詳細を開く', async () => {
+  const onOpenExternalEvent = jest.fn();
+  const onEditEvent = jest.fn();
+  const placed = { ...timelineItem, title: '夜行便', accessibilityLabel: '夜行便、端末のカレンダー、00:00',
+    externalEvent: { source: 'apple' as const, calendarId: 'calendar-1', date: '2026-09-07' } };
+  const view = await render(<TwoDayView strip={[prevBuffer, { ...day1, timelineItems: [placed] }, day2, nextBuffer]}
+    bufferDays={1} columnWidth={195} translateX={new Animated.Value(-195)}
+    panHandlers={defaultPanHandlers} onCarouselLayout={jest.fn()}
+    onEditEvent={onEditEvent} onOpenExternalEvent={onOpenExternalEvent} />);
+  await fireEvent.press(view.getByRole('button', { name: '24時間' }));
+  expect(view.getByText('端末 · 夜行便')).toBeOnTheScreen();
+  await fireEvent.press(view.getByRole('button', { name: placed.accessibilityLabel }));
+  expect(onOpenExternalEvent).toHaveBeenCalledWith('event-1', placed.externalEvent);
+  expect(onEditEvent).not.toHaveBeenCalled();
+});

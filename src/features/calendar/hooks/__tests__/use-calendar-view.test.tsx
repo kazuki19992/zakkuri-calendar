@@ -992,3 +992,79 @@ describe('カレンダー表示の状態調整', () => {
     await expect(transitionResult).resolves.toBe(false);
   });
 });
+
+describe('外部カレンダーの予定', () => {
+  const google = { source: 'google' as const, calendarId: 'google-1', id: 'shared', title: 'Google の予定',
+    startsAt: '2026-09-09', endsAt: '2026-09-11', allDay: true, seriesId: null, link: null };
+  const apple = { ...google, source: 'apple' as const, calendarId: 'apple-1', title: '端末の予定' };
+
+  it('同じ予定IDでも両方を表示し、片方を外すとその表示元だけを即座に隠す', async () => {
+    const dependencies = createDependencies();
+    const visibleCalendars = new Set(['apple:apple-1', 'google:google-1']);
+    const canShow = (source: string, calendarId: string) => visibleCalendars.has(`${source}:${calendarId}`);
+    const pending = createDeferred<(typeof google | typeof apple)[]>();
+    const listEvents = jest.fn().mockResolvedValueOnce([google, apple]).mockReturnValue(pending.promise);
+    const { result, rerender } = await renderHook(({ revision }: { revision: number }) => useCalendarView({
+      ...dependencies, now: () => new Date(2026, 8, 9, 12),
+      externalEvents: { listEvents, revision, canShow: (source: string, calendarId: string) => canShow(source, calendarId) },
+    }), { initialProps: { revision: 0 } });
+    await waitFor(() => {
+      expect(result.current.twoDayDays[0].allDayItems.map(({ title }) => title)).toEqual(
+        expect.arrayContaining(['Google の予定', '端末の予定']),
+      );
+    });
+    expect(new Set(result.current.twoDayDays[0].allDayItems.map(({ id }) => id)).size)
+      .toBe(result.current.twoDayDays[0].allDayItems.length);
+    visibleCalendars.delete('google:google-1');
+    await rerender({ revision: 1 });
+    expect(result.current.twoDayDays[0].allDayItems.map(({ title }) => title)).toContain('端末の予定');
+    expect(result.current.twoDayDays[0].allDayItems.map(({ title }) => title)).not.toContain('Google の予定');
+    await act(async () => { pending.resolve([apple]); });
+  });
+
+  it('時刻つき予定を日と週の軸に置き、月表示では深夜ちょうどの終了日を含めない', async () => {
+    const dependencies = createDependencies();
+    const listEvents = jest.fn().mockResolvedValue([{
+      ...apple, id: 'night', title: '夜行便', startsAt: new Date(2026, 8, 9, 22).toISOString(),
+      endsAt: new Date(2026, 8, 10).toISOString(), allDay: false,
+    }]);
+    const { result } = await renderHook(() => useCalendarView({
+      ...dependencies, now: () => new Date(2026, 8, 9, 12), initialDay: '2026-09-09',
+      externalEvents: { listEvents, canShow: () => true, revision: 0 },
+    }));
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.dayStrip.find(({ date }) => date === '2026-09-09')?.timelineItems).toEqual(expect.arrayContaining([
+      expect.objectContaining({ eventId: 'night', startMinute: 1320, endMinute: 1440, continuesToNextDay: false }),
+    ]));
+    await act(async () => { await result.current.selectMode('week'); });
+    expect(result.current.weekStrip.find(({ date }) => date === '2026-09-09')?.timelineItems).toEqual(expect.arrayContaining([
+      expect.objectContaining({ eventId: 'night', accessibilityLabel: expect.stringContaining('端末のカレンダー') }),
+    ]));
+    await act(async () => { await result.current.selectMode('month'); });
+    expect(result.current.monthWeeks.flatMap(({ segments }) => segments)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ eventId: 'night', spanDays: 1 }),
+    ]));
+  });
+});
+
+it('外部予定の再読み込みが前後移動と重なっても、移動先を表示する', async () => {
+  const dependencies = createDependencies();
+  const nextPeriod = createDeferred<[]>();
+  const listEvents = jest.fn().mockResolvedValueOnce([]).mockReturnValueOnce(nextPeriod.promise).mockResolvedValue([]);
+  const canShow = () => true;
+  const { result, rerender } = await renderHook(({ revision }: { revision: number }) => useCalendarView({
+    ...dependencies, now: () => new Date(2026, 8, 9, 12),
+    externalEvents: { listEvents, canShow, revision },
+  }), { initialProps: { revision: 0 } });
+  await waitFor(() => expect(result.current.status).toBe('ready'));
+
+  let moving!: Promise<boolean>;
+  await act(() => { moving = result.current.showNextPeriod(); });
+  await waitFor(() => expect(listEvents).toHaveBeenCalledTimes(2));
+  await rerender({ revision: 1 });
+  await act(async () => { nextPeriod.resolve([]); });
+
+  expect(await moving).toBe(true);
+  expect(result.current.anchorDate).toBe('2026-09-10');
+  expect(listEvents.mock.calls.at(-1)).toEqual(['2026-09-08', '2026-09-12']);
+});

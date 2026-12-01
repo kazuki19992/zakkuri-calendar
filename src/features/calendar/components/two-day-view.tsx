@@ -1,3 +1,4 @@
+import type { CalendarEventActions } from '../calendar-event-actions';
 import { Radii, Spacing, Typography } from '@/constants/theme';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
@@ -30,7 +31,7 @@ import { AllDayList } from './all-day-list';
 import type { SavedCalendarEvent } from '../calendar-refresh-context';
 
 export function TwoDayView({
-  strip, bufferDays, columnWidth, translateX, panHandlers, onCarouselLayout, now, onEditEvent, onCreateExactAt,
+  strip, bufferDays, columnWidth, translateX, panHandlers, onCarouselLayout, now, onEditEvent, onOpenExternalEvent, onCreateExactAt,
   visibleDayCount = 2, selectedDate, onOpenDay, renderBottomBar, savedEvent, initialZoom, onZoomChange,
   todayRequest = 0,
 }: Readonly<{
@@ -44,6 +45,7 @@ export function TwoDayView({
   /** カルーセルが基準位置・スライド距離を計算するための画面幅の計測結果を通知する。 */
   onCarouselLayout(width: number): void;
   onEditEvent?(id: string, originalOccurrenceDate?: string): void;
+  onOpenExternalEvent?: CalendarEventActions['onOpenExternalEvent'];
   onCreateExactAt?(date: string, startTime: string): void;
   now?: () => Date;
   visibleDayCount?: 1 | 2 | 7;
@@ -127,7 +129,7 @@ export function TwoDayView({
   const firstVisibleDate = visibleDays[0]?.date;
   const savedDayIndex = savedEvent == null ? -1 : visibleDays.findIndex((day) => day.date === savedEvent.date);
   const savedTimelineItem = savedDayIndex < 0 ? undefined
-    : visibleDays[savedDayIndex].timelineItems.find((item) => item.eventId === savedEvent?.id);
+    : visibleDays[savedDayIndex].timelineItems.find((item) => item.externalEvent === undefined && item.eventId === savedEvent?.id);
   const revealRevision = savedEvent?.revision;
   const offsetLimit = Math.max(0, timelineHeight - TIMELINE_HEIGHT * fitScale);
   // 表示中の日付にかかわらず、現在時刻を時間軸の中央に置く。
@@ -203,7 +205,7 @@ export function TwoDayView({
                 <TwoDayColumn key={day.date} day={day} variant="timeline" scale={scale} columnWidth={columnWidth}
                   savedItemId={index === bufferDays + savedDayIndex ? savedTimelineItem?.id : undefined}
                   hidden={visibleDayCount !== 2 && (index < bufferDays || index >= bufferDays + visibleDayCount)} compactTimeline={visibleDayCount === 7} tapGuard={tapGuard}
-                  onEditEvent={onEditEvent} onCreateExactAt={isPinching ? undefined : onCreateExactAt} />
+                  onEditEvent={onEditEvent} onOpenExternalEvent={onOpenExternalEvent} onCreateExactAt={isPinching ? undefined : onCreateExactAt} />
               ))}
             </Animated.View>
             <View testID="two-day-calendar.now-line" pointerEvents="none"
@@ -250,7 +252,7 @@ export function TwoDayView({
             })}
             <TwoDayAllDayLayer layout={allDayLayout} columnWidth={columnWidth} height={allDayHeight}
               rowHeight={rowHeight} visibleStartIndex={bufferDays} visibleDayCount={visibleDayCount}
-              top={headerHeight} hideOffscreen={visibleDayCount !== 2} onEditEvent={onEditEvent}
+              top={headerHeight} hideOffscreen={visibleDayCount !== 2} onEditEvent={onEditEvent} onOpenExternalEvent={onOpenExternalEvent}
               savedEventId={savedDayIndex < 0 ? undefined : savedEvent?.id} savedDayIndex={bufferDays + savedDayIndex} />
           </Animated.View>
         </View>
@@ -265,7 +267,7 @@ export function TwoDayView({
       </View>
       {renderBottomBar ? renderBottomBar(zoomControl) : <View style={styles.toolbar}>{zoomControl}</View>}
       {listDay !== undefined ? <AllDayList day={listDay} reduceMotion={reduceMotion}
-        onClose={() => setAllDayDate(null)} onEditEvent={onEditEvent} /> : null}
+        onClose={() => setAllDayDate(null)} onEditEvent={onEditEvent} onOpenExternalEvent={onOpenExternalEvent} /> : null}
     </View>
   );
 }

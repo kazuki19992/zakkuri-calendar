@@ -4,12 +4,14 @@ export type AppRunResult = Readonly<{ changes: number; lastInsertRowId: number }
 export type AppDatabaseParameter = string | number | null;
 export type AppDatabaseParameters = Record<string, AppDatabaseParameter>;
 
+export const SQLITE_BUSY_TIMEOUT_SQL = 'PRAGMA busy_timeout = 5000;';
+
 export interface AppDatabase {
   exec(source: string): Promise<void>;
   run(source: string, params?: AppDatabaseParameters): Promise<AppRunResult>;
   first<T>(source: string, params?: AppDatabaseParameters): Promise<T | null>;
   all<T>(source: string, params?: AppDatabaseParameters): Promise<T[]>;
-  exclusiveTransaction(task: (transaction: AppDatabase) => Promise<void>): Promise<void>;
+  exclusiveTransaction(task: (transaction: AppDatabase) => Promise<void>, mode?: 'write'): Promise<void>;
 }
 
 export function createExpoDatabaseAdapter(database: SQLiteDatabase): AppDatabase {
@@ -23,7 +25,7 @@ export function createExpoDatabaseAdapter(database: SQLiteDatabase): AppDatabase
       params ? database.getFirstAsync<T>(source, params) : database.getFirstAsync<T>(source),
     all: <T>(source: string, params?: AppDatabaseParameters) =>
       params ? database.getAllAsync<T>(source, params) : database.getAllAsync<T>(source),
-    async exclusiveTransaction(task) {
+    async exclusiveTransaction(task, mode) {
       const constraints = await database.getFirstAsync<{ foreign_keys: number }>('PRAGMA foreign_keys');
       if (constraints?.foreign_keys !== 0 && constraints?.foreign_keys !== 1) {
         throw new Error('Unable to read database constraints');
@@ -39,7 +41,22 @@ export function createExpoDatabaseAdapter(database: SQLiteDatabase): AppDatabase
         // BEGIN後のPRAGMA変更は無効なので、専用接続へ先に適用する。
         // migrationで親tableを再構築する間だけは元接続と同じOFFを維持する。
         await transaction.execAsync(`PRAGMA foreign_keys = ${constraints.foreign_keys === 1 ? 'ON' : 'OFF'};`);
-        await transaction.withTransactionAsync(() => task(createExpoDatabaseAdapter(transaction)));
+        const run = () => task(createExpoDatabaseAdapter(transaction));
+        if (mode !== 'write') {
+          await transaction.withTransactionAsync(run);
+          return;
+        }
+        // WALでは読んだ後に別接続がコミットすると、読み取りから書き込みへ昇格できない。
+        await transaction.execAsync(SQLITE_BUSY_TIMEOUT_SQL);
+        await transaction.execAsync('BEGIN IMMEDIATE');
+        try {
+          await run();
+          await transaction.execAsync('COMMIT');
+        } catch (error) {
+          // SQLiteが先にロールバックしていても、失敗の原因をそのまま伝える。
+          await transaction.execAsync('ROLLBACK').catch(() => undefined);
+          throw error;
+        }
       } finally {
         await transaction.closeAsync();
       }

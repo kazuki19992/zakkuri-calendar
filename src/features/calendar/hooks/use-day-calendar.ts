@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getMonthStart } from '@/domain/calendar/month';
-import { loadCalendarSnapshot, type CalendarSnapshotInput } from '../calendar-snapshot';
+import { getVisibleOccurrences, loadCalendarSnapshot, type CalendarExternalEvents, type CalendarSnapshotInput } from '../calendar-snapshot';
 import { createDayViewModel } from '../two-day-view-model';
 import { createAgendaItems, type AgendaItemViewModel } from '../calendar-view-model';
 
@@ -15,8 +15,10 @@ export type DayCalendarState = Readonly<{
 export function useDayCalendar(input: CalendarSnapshotInput & Readonly<{
   date: string;
   refreshRevision?: number;
+  externalEvents?: CalendarExternalEvents;
 }>): DayCalendarState {
   const { date, calendars, events, settings, temporalDefinitions, holidayProvider, refreshRevision } = input;
+  const { listEvents, revision, canShow } = input.externalEvents ?? {};
   const [state, setState] = useState<Omit<DayCalendarState, 'retry'>>({ status: 'loading', items: [], holidayName: null, holidaySupport: 'available' });
   const retryRevision = useRef(0);
   const [retry, setRetry] = useState(0);
@@ -26,10 +28,12 @@ export function useDayCalendar(input: CalendarSnapshotInput & Readonly<{
     const requestId = ++request.current;
     void (async () => {
       try {
-        const snapshot = await loadCalendarSnapshot({ calendars, events, settings, temporalDefinitions, holidayProvider }, { mode: 'day', today: date,
+        const snapshot = await loadCalendarSnapshot({ calendars, events, settings, temporalDefinitions, holidayProvider,
+          externalEvents: listEvents === undefined ? undefined : { listEvents },
+        }, { mode: 'day', today: date,
           anchorDate: date, selectedDate: date, visibleMonth: getMonthStart(date) });
         if (requestId !== request.current) return;
-        const occurrences = snapshot.isCalendarVisible ? snapshot.occurrences : [];
+        const occurrences = getVisibleOccurrences(snapshot.occurrences, snapshot.isCalendarVisible, () => true);
         const day = createDayViewModel(date, { ...snapshot, occurrences, today: date });
         const labels = new Map([...snapshot.definitions.values()].map(({ id, label }) => [id, label]));
         const agendaById = new Map(createAgendaItems(occurrences, labels).map((item) => [item.id, item]));
@@ -48,6 +52,7 @@ export function useDayCalendar(input: CalendarSnapshotInput & Readonly<{
       }
     })();
     return () => { request.current += 1; };
-  }, [calendars, date, events, holidayProvider, refreshRevision, settings, temporalDefinitions, retry]);
-  return { ...state, retry: reload };
+  }, [calendars, date, events, holidayProvider, listEvents, refreshRevision, revision, settings, temporalDefinitions, retry]);
+  return { ...state, retry: reload, items: state.items.filter(({ externalEvent }) => externalEvent === undefined
+    || canShow?.(externalEvent.source, externalEvent.calendarId) === true) };
 }

@@ -29,11 +29,12 @@ export function SettingsGroup({ title, footer, children }: Readonly<{ title: str
   );
 }
 
-export function SettingsRow({ title, value, description, accessibilityLabel, disabled = false, onPress }: Readonly<{
+export function SettingsRow({ title, value, description, accessibilityLabel, showChevron = true, disabled = false, onPress }: Readonly<{
   title: string;
   value?: string;
   description?: string;
   accessibilityLabel?: string;
+  showChevron?: boolean;
   disabled?: boolean;
   onPress(): void;
 }>) {
@@ -48,7 +49,7 @@ export function SettingsRow({ title, value, description, accessibilityLabel, dis
         <SettingsRowText title={title} description={description} color={foreground} />
       </View>
       {value ? <Text style={[styles.value, { color: foreground }]}>{value}</Text> : null}
-      <SymbolView accessible={false} name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }} size={12} tintColor={disabled ? theme.textDisabled : theme.textSecondary} />
+      {showChevron ? <SymbolView accessible={false} name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }} size={12} tintColor={disabled ? theme.textDisabled : theme.textSecondary} /> : null}
     </Pressable>
   );
 }

@@ -1,3 +1,4 @@
+import { calendarEventDisplayTitle, getCalendarEventAction, type CalendarEventActions } from '../calendar-event-actions';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '@/hooks/use-theme';
@@ -19,12 +20,13 @@ function withOpacity(hex: string, opacity: number): string {
   return `rgba(${red}, ${green}, ${blue}, ${opacity})`;
 }
 
-export function TimelineEventBlock({ item, scale = 1, compact = false, highlighted = false, onPress }: Readonly<{
+export function TimelineEventBlock({ item, scale = 1, compact = false, highlighted = false, onPress, onOpenExternalEvent }: Readonly<{
   item: TimelineItemViewModel;
   scale?: number;
   compact?: boolean;
   highlighted?: boolean;
   onPress?(id: string, originalOccurrenceDate?: string): void;
+  onOpenExternalEvent?: CalendarEventActions['onOpenExternalEvent'];
 }>) {
   const theme = useTheme();
   const colorScheme = useColorScheme() === 'dark' ? 'dark' : 'light';
@@ -69,7 +71,7 @@ export function TimelineEventBlock({ item, scale = 1, compact = false, highlight
         style={[styles.savedOutline, continuedEdges, { borderColor: theme.calendarAccent }]} /> : null}
       {item.isInstant ? <View style={[styles.instantLine, { backgroundColor: eventColor }]} /> : null}
       <View pointerEvents="none" testID={`timeline-event.${item.id}.text`} style={[styles.text, { justifyContent: textAnchor }]}>
-        <Text numberOfLines={compact ? 1 : 2} style={[styles.title, textStyle]}>{item.title}</Text>
+        <Text numberOfLines={compact ? 1 : 2} style={[styles.title, textStyle]}>{calendarEventDisplayTitle(item, compact)}</Text>
         <Text numberOfLines={1} style={[styles.time, textStyle]}>{item.temporalLabel}</Text>
       </View>
     </View>
@@ -77,15 +79,15 @@ export function TimelineEventBlock({ item, scale = 1, compact = false, highlight
   const location = [styles.position, { top, height, width, left }];
   const accessibility = { accessible: true, accessibilityLabel: item.accessibilityLabel };
   const testID = `timeline-event.${item.id}`;
-  if (onPress === undefined) {
+  const action = getCalendarEventAction(item, { onEditEvent: onPress, onOpenExternalEvent });
+  if (action === undefined) {
     return <View testID={testID} {...accessibility} style={location} onTouchEnd={(event) => event.stopPropagation()}>{content}</View>;
   }
   return (
     <Pressable testID={testID} {...accessibility} accessibilityRole="button"
       style={({ pressed }) => [...location, pressed && styles.pressed]}
       onTouchEnd={(event) => event.stopPropagation()}
-      onPress={() => item.originalOccurrenceDate === undefined
-        ? onPress(item.eventId) : onPress(item.eventId, item.originalOccurrenceDate)}>
+      onPress={action}>
       {content}
     </Pressable>
   );

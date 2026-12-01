@@ -1,8 +1,8 @@
+import { calendarEventSourceLabel, type ExternalEventLocation } from './calendar-event-actions';
 import { differenceInCalendarDays, parseISO } from 'date-fns';
 import { PixelRatio, StyleSheet } from 'react-native';
-import type { CalendarEvent } from '@/domain/calendar/event';
 import { type EventColorId } from '@/constants/event-colors';
-import type { EventOccurrence } from '@/domain/calendar/event-occurrence';
+import { type CalendarDisplayEvent, type CalendarDisplayOccurrence } from './external-calendar-occurrence';
 import { resolveEventTime } from '@/domain/temporal/resolve-event-time';
 import type { TemporalDefinition } from '@/domain/temporal/temporal-definition';
 
@@ -128,6 +128,7 @@ export type TimelineItemViewModel = Readonly<{
   id: string;
   eventId: string;
   originalOccurrenceDate?: string;
+  externalEvent?: ExternalEventLocation;
   title: string;
   colorId: EventColorId | null;
   temporalLabel: string;
@@ -155,7 +156,7 @@ type MutableTimelineItem = Omit<TimelineItemViewModel, 'overlapIndex' | 'overlap
   overlapCount: number;
 };
 
-function formatTemporalLabel(event: CalendarEvent, definition: TemporalDefinition | null): string {
+function formatTemporalLabel(event: CalendarDisplayEvent, definition: TemporalDefinition | null): string {
   if (event.temporalType === 'fuzzy') return definition?.label ?? 'ざっくり';
   if (event.temporalType === 'allDay') return '終日';
   if (event.duration.type === 'instant') return `${event.startTime}・瞬間`;
@@ -247,7 +248,7 @@ function assignOverlapLanes(items: MutableTimelineItem[]): void {
 
 export function createDayTimelineItems(input: Readonly<{
   date: string;
-  occurrences: readonly EventOccurrence[];
+  occurrences: readonly CalendarDisplayOccurrence[];
   definitions: ReadonlyMap<string, TemporalDefinition>;
   undeterminedFadeMinutes: number;
 }>): readonly TimelineItemViewModel[] {
@@ -290,6 +291,7 @@ export function createDayTimelineItems(input: Readonly<{
 
     items.push({
       id: occurrence.key,
+      ...(occurrence.externalEvent === undefined ? {} : { externalEvent: occurrence.externalEvent }),
       eventId: occurrence.occurrenceIdentity?.seriesEventId ?? occurrence.eventId,
       ...(occurrence.occurrenceIdentity === null
         ? {}
@@ -299,6 +301,7 @@ export function createDayTimelineItems(input: Readonly<{
       temporalLabel,
       accessibilityLabel: [
         event.title,
+        calendarEventSourceLabel(occurrence.externalEvent),
         temporalLabel,
         ...continuationLabels,
         occurrence.isRecurring ? '繰り返し予定' : null,

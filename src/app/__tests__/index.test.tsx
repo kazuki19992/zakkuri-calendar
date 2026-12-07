@@ -3,6 +3,7 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 
 import IndexRoute from '../index';
 import { useRepositories } from '@/data/sqlite/app-database-provider';
+import type { CalendarEventActions } from '@/features/calendar/calendar-event-actions';
 import { useCalendarRefresh } from '@/features/calendar/calendar-refresh-context';
 import { useCalendarView, type CalendarViewState } from '@/features/calendar/hooks/use-calendar-view';
 
@@ -33,12 +34,14 @@ jest.mock('@/features/calendar/screens/calendar-screen', () => {
       state,
       onAddEvent,
       onEditEvent,
+      onOpenExternalEvent,
       onCreateExactAt,
       onOpenSettings,
     }: {
       state: CalendarViewState;
       onAddEvent(date: string): void;
       onEditEvent?(id: string, originalOccurrenceDate?: string): void;
+      onOpenExternalEvent?: CalendarEventActions['onOpenExternalEvent'];
       onCreateExactAt?(date: string, startTime: string): void;
       onOpenSettings?(): void;
     }) => {
@@ -55,6 +58,13 @@ jest.mock('@/features/calendar/screens/calendar-screen', () => {
           Pressable,
           { accessibilityRole: 'button', accessibilityLabel: '予定を編集', onPress: () => onEditEvent?.('event-1', '2026-10-12') },
           React.createElement(Text, null, '予定を編集'),
+        ),
+        React.createElement(
+          Pressable,
+          { accessibilityRole: 'button', accessibilityLabel: '端末の予定を開く', onPress: () => onOpenExternalEvent?.(
+            'external-id', { source: 'apple', calendarId: 'icloud', date: '2026-10-12' },
+          ) },
+          React.createElement(Text, null, '端末の予定を開く'),
         ),
         React.createElement(
           Pressable,
@@ -99,6 +109,7 @@ describe('ホームルート', () => {
     const push = jest.fn();
     jest.mocked(useRouter).mockReturnValue({ push } as unknown as ReturnType<typeof useRouter>);
     const repositories = { notifications: { readSnapshot: jest.fn(), getRevision: jest.fn(), markApplied: jest.fn(), recordFailure: jest.fn() },
+      googleSync: {} as ReturnType<typeof useRepositories>['googleSync'],
       calendars: { getDefault: jest.fn(), setColor: jest.fn() },
       events: {
         create: jest.fn(),
@@ -154,6 +165,10 @@ describe('ホームルート', () => {
     await user.press(screen.getByRole('button', { name: '予定を編集' }));
     expect(push).toHaveBeenCalledWith({
       pathname: '/events/detail/[id]', params: { id: 'event-1', occurrenceDate: '2026-10-12' },
+    });
+    await user.press(screen.getByRole('button', { name: '端末の予定を開く' }));
+    expect(push).toHaveBeenLastCalledWith({
+      pathname: '/events/external/[id]', params: { id: 'external-id', source: 'apple', calendarId: 'icloud', date: '2026-10-12' },
     });
     await user.press(screen.getByRole('button', { name: '時刻から予定を追加' }));
     expect(push).toHaveBeenCalledWith({

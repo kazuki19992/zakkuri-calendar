@@ -19,7 +19,9 @@ function parseStartMinute(startTime: string): number {
 }
 
 export function resolveEventTime(input: Readonly<{
-  event: CalendarEvent;
+  event: Pick<Extract<CalendarEvent, { temporalType: 'exact' }>, 'temporalType' | 'startTime' | 'duration'>
+    | Pick<Extract<CalendarEvent, { temporalType: 'fuzzy' }>, 'temporalType' | 'temporalDefinitionId'>
+    | Readonly<{ temporalType: 'allDay' }>;
   definition: TemporalDefinition | null;
   undeterminedFadeMinutes: number;
 }>): ResolvedEventTime {

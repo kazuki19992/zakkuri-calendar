@@ -1,14 +1,16 @@
+import { calendarEventDisplayTitle, getCalendarEventAction, type CalendarEventActions } from '../calendar-event-actions';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Radii, Spacing, Typography } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { TwoDayViewModel } from '../two-day-view-model';
 
-export function AllDayList({ day, reduceMotion, onClose, onEditEvent }: Readonly<{
+export function AllDayList({ day, reduceMotion, onClose, onEditEvent, onOpenExternalEvent }: Readonly<{
   day: TwoDayViewModel;
   reduceMotion: boolean;
   onClose(): void;
   onEditEvent?(id: string, originalOccurrenceDate?: string): void;
+  onOpenExternalEvent?: CalendarEventActions['onOpenExternalEvent'];
 }>) {
   const theme = useTheme();
 
@@ -26,17 +28,16 @@ export function AllDayList({ day, reduceMotion, onClose, onEditEvent }: Readonly
           {day.allDayItems.map((item) => {
             const content = <>
               <Text style={{ color: item.kind === 'holiday' ? theme.calendarHoliday : theme.text,
-                fontWeight: item.kind !== 'holiday' ? '700' : '400' }}>{item.title}</Text>
+                fontWeight: item.kind !== 'holiday' ? '700' : '400' }}>{calendarEventDisplayTitle(item)}</Text>
               <Text style={{ color: theme.textSecondary }}>{item.temporalLabel}</Text>
             </>;
             const style = [styles.item, { borderColor: theme.calendarBorder }];
-            const eventId = item.eventId;
-            return item.isInteractive && eventId !== null ? <Pressable key={item.id} style={style}
+            const onPress = getCalendarEventAction(item, { onEditEvent, onOpenExternalEvent });
+            return item.isInteractive && onPress !== undefined ? <Pressable key={item.id} style={style}
               accessibilityRole="button" accessibilityLabel={item.accessibilityLabel}
               onPress={() => {
                 onClose();
-                if (item.originalOccurrenceDate === undefined) onEditEvent?.(eventId);
-                else onEditEvent?.(eventId, item.originalOccurrenceDate);
+                onPress();
               }}>{content}</Pressable>
               : <View key={item.id} style={style} accessible accessibilityRole="text" accessibilityLabel={item.accessibilityLabel}>{content}</View>;
           })}

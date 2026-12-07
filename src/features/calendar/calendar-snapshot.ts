@@ -1,11 +1,13 @@
 import type { EventColorId } from '@/constants/event-colors';
 import type { CalendarViewMode } from '@/domain/calendar/calendar-view-mode';
-import { expandEventOccurrences, type EventOccurrence } from '@/domain/calendar/event-occurrence';
+import { expandEventOccurrences } from '@/domain/calendar/event-occurrence';
 import type { HolidayProvider } from '@/domain/calendar/holiday';
 import { getMonthGrid, getMonthRange, getMonthStart, getTwoDayRange, getWeekRange, offsetCalendarDate, type WeekStartsOn } from '@/domain/calendar/month';
 import type { CalendarRepository, EventRepository, SettingsRepository, TemporalDefinitionRepository } from '@/domain/calendar/repositories';
 import type { TemporalDefinition } from '@/domain/temporal/temporal-definition';
 import { selectHolidayProvider } from '@/data/holidays/selected-holiday-provider';
+import type { ExternalCalendarEvent } from '@/features/external-calendars/external-calendars-provider';
+import { createExternalCalendarOccurrence, type CalendarDisplayOccurrence } from './external-calendar-occurrence';
 import type { HolidayRangeCoverage } from './calendar-view-model';
 import { TWO_DAY_SWIPE_BUFFER_DAYS, createTwoDayStripDates } from './two-day-view-model';
 
@@ -15,6 +17,13 @@ export type CalendarSnapshotInput = Readonly<{
   settings: Pick<SettingsRepository, 'getCalendarWeekStartsOn' | 'getHolidayPreferences' | 'getCalendarVisible' | 'getUndeterminedFadeMinutes'>;
   temporalDefinitions: TemporalDefinitionRepository;
   holidayProvider: HolidayProvider;
+  externalEvents?: Pick<CalendarExternalEvents, 'listEvents'>;
+}>;
+
+export type CalendarExternalEvents = Readonly<{
+  listEvents(from: string, through: string): Promise<ExternalCalendarEvent[]>;
+  canShow(source: ExternalCalendarEvent['source'], calendarId: string): boolean;
+  revision: number;
 }>;
 
 export type CalendarSnapshot = Readonly<{
@@ -23,7 +32,7 @@ export type CalendarSnapshot = Readonly<{
   calendarName: string;
   calendarColorId: EventColorId;
   isCalendarVisible: boolean;
-  occurrences: readonly EventOccurrence[];
+  occurrences: readonly CalendarDisplayOccurrence[];
   holidayCoverage: readonly HolidayRangeCoverage[];
   definitions: ReadonlyMap<string, TemporalDefinition>;
   undeterminedFadeMinutes: number;
@@ -76,9 +85,10 @@ export async function loadCalendarSnapshot(input: CalendarSnapshotInput, target:
   const holidayProvider = selectHolidayProvider(input.holidayProvider, preferences.calendarId);
   const calendar = await input.calendars.getDefault();
   const range = getTargetRange(target, weekStartsOn);
-  const [temporalSnapshot, isCalendarVisible] = await Promise.all([
+  const [temporalSnapshot, isCalendarVisible, externalEvents] = await Promise.all([
     input.events.readTemporalSchedule(calendar.id, range.from, range.through),
     input.settings.getCalendarVisible(calendar.id),
+    input.externalEvents?.listEvents(range.from, range.through).catch(() => []) ?? [],
   ]);
   const { schedule, definitions, undeterminedFadeMinutes } = temporalSnapshot;
   const holidayCoverage = getHolidayMonths(target, weekStartsOn).map((month) => {
@@ -90,7 +100,8 @@ export async function loadCalendarSnapshot(input: CalendarSnapshotInput, target:
   });
   const expanded = expandEventOccurrences({ snapshot: schedule, from: range.from, through: range.through,environment:{definitions,holidayProvider:input.holidayProvider} });
   if (!expanded.ok) throw new Error('event occurrence expansion failed');
-  const occurrences = expanded.value;
+  const occurrences = externalEvents.length === 0 ? expanded.value
+    : [...expanded.value, ...externalEvents.map(createExternalCalendarOccurrence)];
 
   return {
     weekStartsOn,
@@ -109,3 +120,13 @@ export async function loadCalendarSnapshot(input: CalendarSnapshotInput, target:
   };
 }
 
+
+export function getVisibleOccurrences(
+  occurrences: readonly CalendarDisplayOccurrence[],
+  isCalendarVisible: boolean,
+  canShow?: CalendarExternalEvents['canShow'],
+): readonly CalendarDisplayOccurrence[] {
+  return occurrences.filter(({ externalEvent }) => externalEvent === undefined
+    ? isCalendarVisible
+    : canShow?.(externalEvent.source, externalEvent.calendarId) === true);
+}

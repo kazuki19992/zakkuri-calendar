@@ -11,8 +11,17 @@
       "icon": "./assets/zakkuri-calendar.icon",
       "bundleIdentifier": "com.kazuki19992.zakkuri-calendar",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
-      }
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSCalendarsFullAccessUsageDescription": "選択したカレンダーの予定を、ざっくりカレンダーに読み取り専用で表示します。",
+        "NSCalendarsUsageDescription": "選択したカレンダーの予定を、ざっくりカレンダーに読み取り専用で表示します。",
+        "UIBackgroundModes": [
+          "processing"
+        ],
+        "BGTaskSchedulerPermittedIdentifiers": [
+          "com.expo.modules.backgroundtask.processing"
+        ]
+      },
+      "supportsTablet": true
     },
     "android": {
       "icon": "./assets/images/icon-android.png",

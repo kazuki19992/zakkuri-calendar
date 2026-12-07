@@ -1,6 +1,6 @@
 # ざっくりカレンダー
 
-曖昧な時間表現を扱える、Expo + React Native製のlocal-firstカレンダーです。現在はMVPのデータ基盤、時間軸付きの1日・2日・週ビュー、月ビュー、schema version 7を利用した予定の作成・編集・削除を実装しています。
+曖昧な時間表現を扱える、Expo + React Native製のlocal-firstカレンダーです。現在はMVPのデータ基盤、時間軸付きの1日・2日・週ビュー、月ビュー、予定の作成・編集・削除を実装しています。
 
 ## 開発
 
@@ -110,6 +110,10 @@ iOS・Androidの「設定」→「データ」から、予定・メモ・設定�
 - 予定モデルと編集UIはschema version 7の場所、書式付きメモ、色、通知、繰り返し規則、繰り返し例外まで対応しています。端末通知の予約処理を実装しています。実機発火・操作性・OS設定による差は未確認です。
 - 対象プラットフォームはiOSとAndroidです。Webの動作は保証しません。
 
+## 外部カレンダー連携
+
+「ひろがる」会員は、iPhone・iPadで Google API から取得した予定と、端末のカレンダーに同期された iCloud や Google 等の予定を読み取り専用で表示できます。設定の「外部カレンダー」を開くと、未加入の場合は App Store からプランを自動で読み込みます。アプリ専用の同期サーバーは不要です。開発・配布設定と実機確認項目は [外部カレンダー連携](docs/device-calendar-integrations.md) を参照してください。
+
 ## データ境界
 
 - 設定の「予定の初期の長さ」で長さなし／10分／15分／30分／1時間／未定を選べます。初期値は1時間で新規フォームに一度だけ適用し、編集中・保存済み予定は変更しません。きっちり・終日OFFでは終了を「時刻を指定／長さなし／未定」から選べます。
@@ -117,7 +121,7 @@ iOS・Androidの「設定」→「データ」から、予定・メモ・設定�
 - 初期長設定は既存の`default_exact_duration`へversion付きJSONで保存します。旧instant seedを1時間として読み、今後明示選択する長さなしと区別します。追加migrationを必要とせず、旧fixed／undeterminedと保存済み予定を保持します。
 
 - 個人のカレンダーデータは端末内のSQLiteデータベース`zakkuri-calendar.db`へ保存します。
-- 週開始曜日は既存の`app_settings`へ`calendar_week_starts_on`（0=日曜、1=月曜）として保存します。欠損・不正値は1へfallbackし、schema version 7のまま利用できます。
+- 週開始曜日は既存の`app_settings`へ`calendar_week_starts_on`（0=日曜、1=月曜）として保存します。欠損・不正値は1へfallbackしとして読み込みます。
 - 祝日設定は`holiday_preferences`のversion付きJSONへ保存します。欠損・不正値は日本／締切調整OFFへ戻します。調整理由は既存の予定解決contextへoptional情報として保存し、旧データを一括変換しません。設定変更は保存済み予定を書き換えません。
 - migrationと初期seedは`src/data/sqlite/migrations.ts`でversion管理し、再実行しても既存値を上書きしない形を維持します。
 - ドメインルールとRepository契約は`src/domain`、SQLite実装は`src/data/sqlite`に置きます。
@@ -133,6 +137,6 @@ MVPの仕様は`docs/superpowers/specs/2026-09-07-zakkuri-calendar-mvp-design.md
 - 定義と相対予定の日付を単一transactionで保存します。対象は保存済みの元の週・月に固定し、現在日や「来週」のoffsetを再適用しません。「今週中」の保存済み締切曜日・休日調整結果は維持します。
 - 範囲変更で通知日時が変わる場合は、commit後に未来の端末通知を整合します。通知再予約の失敗は設定保存と分けて既存の再試行を案内します。ぼかしだけの変更では通知日時は変わりません。
 - 「予定の時間」にある「終了が未定の予定の表示時間」は1分〜24時間、初期値2時間。保存済みの未定予定の表示にも反映しますが、実終了日時や終了基準の通知は生成しません。
-- 永続化は既存の`temporal_definitions`（`resolver_config_json`・`fade_in_ratio`・`fade_out_ratio`）と`app_settings.undetermined_fade_minutes`（整数JSON）を利用し、schema version 7を維持します。未定時間の欠損・不正・範囲外は120分として読み、DBは書き換えません。
+- 永続化は既存の`temporal_definitions`（`resolver_config_json`・`fade_in_ratio`・`fade_out_ratio`）と`app_settings.undetermined_fade_minutes`（整数JSON）を利用します。未定時間の欠損・不正・範囲外は120分として読み、DBは書き換えません。
 - 保存確認後に予定や定義が更新された場合は競合として保存を止めます。カレンダーは予定と定義を同じsnapshotで読み、古い予定draftも最新定義を再確認してから保存します。
 - 実機の描画・操作感・通知再予約の確認は自動テストと区別します。詳細は`docs/superpowers/specs/2026-11-13-temporal-preferences-design.md`を参照してください。

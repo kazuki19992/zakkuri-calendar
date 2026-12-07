@@ -1,9 +1,9 @@
 import { createDefaultCalendar } from '@/domain/calendar/calendar';
 import { createStandardTemporalDefinitions } from '@/domain/temporal/standard-definitions';
-import type { AppDatabase } from './database';
+import { SQLITE_BUSY_TIMEOUT_SQL, type AppDatabase } from './database';
 
 export const DATABASE_NAME = 'zakkuri-calendar.db';
-export const LATEST_SCHEMA_VERSION = 7;
+export const LATEST_SCHEMA_VERSION = 8;
 
 export type MigrationEnvironment = Readonly<{
   now: () => string;
@@ -144,12 +144,40 @@ const SCHEMA_VERSION_5_SQL = `
 ALTER TABLE events ADD COLUMN notes_document_json TEXT;
 `;
 
+const SCHEMA_VERSION_8_SQL = `
+CREATE TABLE google_calendar_sync_state (
+  connection_id TEXT PRIMARY KEY NOT NULL,
+  sync_token TEXT NOT NULL,
+  revision INTEGER NOT NULL CHECK (typeof(revision) = 'integer' AND revision > 0),
+  last_synced_at TEXT NOT NULL,
+  from_date TEXT NOT NULL,
+  until_date TEXT NOT NULL,
+  time_min TEXT NOT NULL,
+  time_max TEXT NOT NULL
+);
+CREATE TABLE google_calendar_events (
+  connection_id TEXT NOT NULL REFERENCES google_calendar_sync_state(connection_id) ON DELETE CASCADE,
+  id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  google_url TEXT,
+  starts_at TEXT NOT NULL,
+  ends_at TEXT NOT NULL,
+  all_day INTEGER NOT NULL CHECK (all_day IN (0, 1)),
+  series_id TEXT,
+  PRIMARY KEY (connection_id, id)
+);
+CREATE INDEX google_calendar_events_range_idx ON google_calendar_events(connection_id, all_day, starts_at);
+CREATE INDEX google_calendar_events_series_idx ON google_calendar_events(connection_id, series_id)
+  WHERE series_id IS NOT NULL;
+`;
+
 export async function migrateDatabase(
   database: AppDatabase,
   environment: MigrationEnvironment,
 ): Promise<void> {
   await database.exec('PRAGMA journal_mode = WAL;');
   await database.exec('PRAGMA foreign_keys = ON;');
+  await database.exec(SQLITE_BUSY_TIMEOUT_SQL);
   // 親テーブルのCHECK制約を再構築する間だけ無効化し、同一transaction内で
   // 同名テーブルへ戻す。通常利用へ制約OFFの接続を漏らさないようfinallyで復元する。
   await database.exec('PRAGMA foreign_keys = OFF;');
@@ -341,7 +369,14 @@ INSERT INTO notification_sync_state(id) VALUES(1) ON CONFLICT DO NOTHING;
         { $version: 7, $appliedAt: environment.now() },
       );
     }
-    });
+    if (currentVersion < 8) {
+      await transaction.exec(SCHEMA_VERSION_8_SQL);
+      await transaction.run(
+        'INSERT INTO schema_migrations(version, applied_at) VALUES($version, $appliedAt) ON CONFLICT DO NOTHING',
+        { $version: 8, $appliedAt: environment.now() },
+      );
+    }
+    }, 'write');
   } finally {
     await database.exec('PRAGMA foreign_keys = ON;');
   }

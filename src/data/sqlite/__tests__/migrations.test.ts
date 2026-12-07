@@ -49,7 +49,7 @@ describe('migrateDatabase', () => {
     await migrateDatabase(database.database, environment);
 
     const writes = database.run.mock.calls as [string, Record<string, unknown>][];
-    expect(writes).toHaveLength(34);
+    expect(writes).toHaveLength(35);
     expect(writes.filter(([sql]) => sql.startsWith('INSERT')).every(([sql]) => sql.includes('ON CONFLICT DO NOTHING'))).toBe(true);
     expect(writes[0][1]).toMatchObject({
       $id: 'personal-default',
@@ -133,7 +133,6 @@ describe('migrateDatabase', () => {
     await migrateDatabase(database.database, environment);
 
     const schemaSql = database.exec.mock.calls.map(([sql]) => sql).join('\n');
-    expect(LATEST_SCHEMA_VERSION).toBe(7);
     expect(schemaSql).toContain('CREATE TABLE IF NOT EXISTS recurrence_exceptions');
     expect(schemaSql).toContain('PRIMARY KEY (series_event_id, original_occurrence_date)');
     expect(schemaSql).toContain('recurrence_exceptions_replacement_event_id');
@@ -149,7 +148,6 @@ describe('migrateDatabase', () => {
     await migrateDatabase(database.database, environment);
 
     const schemaSql = database.exec.mock.calls.map(([sql]) => sql).join('\n');
-    expect(LATEST_SCHEMA_VERSION).toBe(7);
     expect(schemaSql).toContain('ALTER TABLE events ADD COLUMN notes_document_json TEXT');
     expect(schemaSql).not.toContain('DELETE FROM events');
     expect(database.run).toHaveBeenCalledWith(expect.stringContaining('schema_migrations'), {
@@ -164,7 +162,6 @@ describe('migrateDatabase', () => {
 
     await migrateDatabase(database.database, environment);
 
-    expect(LATEST_SCHEMA_VERSION).toBe(7);
     expect(database.run).toHaveBeenCalledWith(
       expect.stringContaining('UPDATE temporal_definitions'),
       expect.objectContaining({
@@ -176,6 +173,23 @@ describe('migrateDatabase', () => {
     );
     expect(database.run).toHaveBeenCalledWith(expect.stringContaining('schema_migrations'), {
       $version: 6,
+      $appliedAt: environment.now(),
+    });
+  });
+
+  it('version 7からGoogle予定とカーソルの保存領域を追加する', async () => {
+    const database = createDatabaseDouble();
+    database.first.mockResolvedValue({ version: 7 });
+
+    await migrateDatabase(database.database, environment);
+
+    const schemaSql = database.exec.mock.calls.map(([sql]) => sql).join('\n');
+    expect(LATEST_SCHEMA_VERSION).toBe(8);
+    expect(schemaSql).toContain('CREATE TABLE google_calendar_events');
+    expect(schemaSql).toContain('CREATE TABLE google_calendar_sync_state');
+    expect(schemaSql).not.toContain('ALTER TABLE events');
+    expect(database.run).toHaveBeenCalledWith(expect.stringContaining('schema_migrations'), {
+      $version: 8,
       $appliedAt: environment.now(),
     });
   });

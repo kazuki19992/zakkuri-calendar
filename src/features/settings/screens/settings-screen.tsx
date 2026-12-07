@@ -13,10 +13,11 @@ import type { HolidayPreferencesState } from '../hooks/use-holiday-preferences';
 import type { WeekStartSettingsState } from '../hooks/use-week-start-settings';
 
 export function SettingsScreen({
-  onOpenTemporalSettings, onOpenNotificationSettings, notificationStatus, weekStart, holidays, duration, undeterminedDuration, version, backup,
+  onOpenTemporalSettings, onOpenNotificationSettings, onOpenExternalCalendarSettings, notificationStatus, weekStart, holidays, duration, undeterminedDuration, version, backup,
 }: Readonly<{
   onOpenTemporalSettings?(): void;
   onOpenNotificationSettings?(): void;
+  onOpenExternalCalendarSettings?(): void;
   notificationStatus?: string;
   weekStart: WeekStartSettingsState;
   holidays: HolidayPreferencesState;
@@ -42,6 +43,10 @@ export function SettingsScreen({
           onPress={() => { void weekStart.reload(); }} /> : null}
         <SettingsDivider />
         <HolidayDisplaySetting state={holidays} showError />
+        {onOpenExternalCalendarSettings ? <>
+          <SettingsDivider />
+          <SettingsRow title="外部カレンダー" onPress={onOpenExternalCalendarSettings} />
+        </> : null}
       </SettingsGroup>
 
       <SettingsGroup title="予定の時間">

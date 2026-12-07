@@ -1,3 +1,4 @@
+import type { CalendarEventActions } from '../calendar-event-actions';
 import { Spacing, Typography } from '@/constants/theme';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '@/hooks/use-theme';
@@ -15,12 +16,13 @@ export type MonthGridProps = Readonly<{
   weekModels?: readonly MonthWeekViewModel[];
   onOpenDay?(date: string): void;
   onEditEvent?(id: string, originalOccurrenceDate?: string): void;
+  onOpenExternalEvent?: CalendarEventActions['onOpenExternalEvent'];
   variant?: 'month' | 'picker';
   renderDayPreview?(date: string): ReactNode;
   savedEvent?: SavedCalendarEvent | null;
 }>;
 
-export function MonthGrid({ days, onSelectDate, weekModels, onOpenDay, onEditEvent, renderDayPreview, savedEvent, variant = 'month' }: MonthGridProps) {
+export function MonthGrid({ days, onSelectDate, weekModels, onOpenDay, onEditEvent, onOpenExternalEvent, renderDayPreview, savedEvent, variant = 'month' }: MonthGridProps) {
   const theme = useTheme();
   const firstWeekday = days[0]?.weekday ?? 1;
   const weekdays = Array.from({ length: 7 }, (_, index) => (firstWeekday + index) % 7);
@@ -38,7 +40,7 @@ export function MonthGrid({ days, onSelectDate, weekModels, onOpenDay, onEditEve
       {dayWeeks.map((week, index) => (
         <View key={index} testID="month-calendar.week" style={[styles.week, variant === 'month' && [styles.monthWeek, { borderColor: theme.controlBorder }]]}>
           {week.map((day) => <MonthDayCell key={day.date} day={day} variant={variant} onPress={onSelectDate} onOpenDay={onOpenDay} renderDayPreview={renderDayPreview} />)}
-          {variant === 'month' && onOpenDay !== undefined && weekModels?.[index] !== undefined ? <MonthWeekEventLayer week={weekModels[index]} onOpenDay={onOpenDay} onEditEvent={onEditEvent}
+          {variant === 'month' && onOpenDay !== undefined && weekModels?.[index] !== undefined ? <MonthWeekEventLayer week={weekModels[index]} onOpenDay={onOpenDay} onEditEvent={onEditEvent} onOpenExternalEvent={onOpenExternalEvent}
             savedEvent={savedEvent} headerHeight={MONTH_DAY_HEADER_HEIGHT
               + (week.some((day) => day.holidayName !== null) ? MONTH_HOLIDAY_LINE_HEIGHT : 0)} /> : null}
         </View>

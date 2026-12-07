@@ -1,4 +1,5 @@
-import type { EventOccurrence } from '@/domain/calendar/event-occurrence';
+import type { ExternalEventLocation } from './calendar-event-actions';
+import type { CalendarDisplayOccurrence } from './external-calendar-occurrence';
 import { type EventColorId } from '@/constants/event-colors';
 import { offsetCalendarDate, type TwoDayRange } from '@/domain/calendar/month';
 import { resolveEventTime } from '@/domain/temporal/resolve-event-time';
@@ -51,6 +52,7 @@ export type TwoDayAllDayItemViewModel = Readonly<{
   id: string;
   eventId: string | null;
   originalOccurrenceDate?: string;
+  externalEvent?: ExternalEventLocation;
   colorId: EventColorId | 'holiday' | null;
   isInteractive: boolean;
   title: string;
@@ -64,7 +66,7 @@ export type TwoDayAllDayItemViewModel = Readonly<{
 }>;
 
 function getRangePosition(
-  occurrence: EventOccurrence,
+  occurrence: CalendarDisplayOccurrence,
   date: string,
 ): 'single' | 'start' | 'middle' | 'end' {
   if (occurrence.occurrenceStartDate === occurrence.occurrenceThroughDate) return 'single';
@@ -82,7 +84,7 @@ export function createDayViewModel(
   date: string,
   input: Readonly<{
     today: string;
-    occurrences: readonly EventOccurrence[];
+    occurrences: readonly CalendarDisplayOccurrence[];
     definitions: ReadonlyMap<string, TemporalDefinition>;
     undeterminedFadeMinutes: number;
     holidayCoverage: readonly HolidayRangeCoverage[];
@@ -309,7 +311,7 @@ export function createTwoDayAllDayLayout(strip: readonly TwoDayViewModel[], lane
 export function createTwoDayViewModels(input: Readonly<{
   range: TwoDayRange;
   today: string;
-  occurrences: readonly EventOccurrence[];
+  occurrences: readonly CalendarDisplayOccurrence[];
   definitions: ReadonlyMap<string, TemporalDefinition>;
   undeterminedFadeMinutes: number;
   holidayCoverage: readonly HolidayRangeCoverage[];
@@ -345,7 +347,7 @@ export function createTwoDayStripViewModels(input: Readonly<{
   range: TwoDayRange;
   bufferDays: number;
   today: string;
-  occurrences: readonly EventOccurrence[];
+  occurrences: readonly CalendarDisplayOccurrence[];
   definitions: ReadonlyMap<string, TemporalDefinition>;
   undeterminedFadeMinutes: number;
   holidayCoverage: readonly HolidayRangeCoverage[];

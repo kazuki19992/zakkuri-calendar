@@ -261,7 +261,7 @@ export class SqliteEventRepository implements EventRepository {
     await this.database.exclusiveTransaction(async transaction => {
       await task(transaction);
       await transaction.run('UPDATE notification_sync_state SET desired_revision = desired_revision + 1 WHERE id = 1');
-    });
+    }, 'write');
   }
 
 

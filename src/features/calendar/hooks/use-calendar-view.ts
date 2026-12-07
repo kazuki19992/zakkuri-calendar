@@ -1,4 +1,4 @@
-import { loadCalendarSnapshot as loadSnapshot, type CalendarSnapshot, type ViewTarget } from '../calendar-snapshot';
+import { getVisibleOccurrences, loadCalendarSnapshot as loadSnapshot, type CalendarExternalEvents, type CalendarSnapshot, type ViewTarget } from '../calendar-snapshot';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import type { EventColorId } from '@/constants/event-colors';
@@ -52,6 +52,7 @@ export type UseCalendarViewInput = Readonly<{
   refreshRevision?: number;
   now?: () => Date;
   initialDay?: string;
+  externalEvents?: CalendarExternalEvents;
 }>;
 
 export type CalendarViewState = Readonly<{
@@ -137,7 +138,9 @@ function withViewMode(target: ViewTarget, mode: CalendarViewMode): ViewTarget {
 
 export function useCalendarView(input: UseCalendarViewInput): CalendarViewState {
   const inputRef = useRef(input);
+  const lastRefreshInput = useRef(input);
   const [navigationRevision, setNavigationRevision] = useState(0);
+  const [deferredRefreshRevision, setDeferredRefreshRevision] = useState(0);
   const [isViewModeUpdating, setViewModeUpdating] = useState(false);
   const [state, setState] = useState<InternalState>(() => {
     const today = toCalendarDate((input.now ?? getSystemTime)());
@@ -158,6 +161,8 @@ export function useCalendarView(input: UseCalendarViewInput): CalendarViewState 
   });
   const stateRef = useRef(state);
   const requestIdRef = useRef(0);
+  const transitionInFlightRef = useRef(false);
+  const deferredRefreshRef = useRef(false);
   const initialModePromiseRef = useRef<Promise<CalendarViewMode> | null>(null);
   const initialModeAppliedRef = useRef(false);
   const [initialDay] = useState(() => isCalendarDate(input.initialDay) ? input.initialDay : null);
@@ -212,6 +217,20 @@ export function useCalendarView(input: UseCalendarViewInput): CalendarViewState 
   }, []);
 
   useEffect(() => {
+    const previous = lastRefreshInput.current;
+    const current = inputRef.current;
+    lastRefreshInput.current = current;
+    const localInputsChanged = previous.refreshRevision !== current.refreshRevision
+      || previous.calendars !== current.calendars || previous.events !== current.events
+      || previous.holidayProvider !== current.holidayProvider || previous.settings !== current.settings
+      || previous.temporalDefinitions !== current.temporalDefinitions;
+    // 外部予定の更新でスワイプの読み込みを打ち消さないよう、移動後の期間を読み直す。
+    if (transitionInFlightRef.current && !localInputsChanged) {
+      deferredRefreshRef.current = true;
+      return;
+    }
+    transitionInFlightRef.current = false;
+    deferredRefreshRef.current = false;
     const requestId = ++requestIdRef.current;
     const calendarVisibilityVersion = calendarVisibilityVersionRef.current;
     if (stateRef.current.status === 'error') {
@@ -251,8 +270,11 @@ export function useCalendarView(input: UseCalendarViewInput): CalendarViewState 
       }
     })();
   }, [
+    deferredRefreshRevision,
     input.calendars,
     input.events,
+    input.externalEvents?.listEvents,
+    input.externalEvents?.revision,
     input.holidayProvider,
     input.refreshRevision,
     input.settings,
@@ -263,6 +285,7 @@ export function useCalendarView(input: UseCalendarViewInput): CalendarViewState 
   ]);
 
   const transitionTo = useCallback(async (target: ViewTarget): Promise<boolean> => {
+    transitionInFlightRef.current = true;
     setNavigationRevision((revision) => revision + 1);
     const requestId = ++requestIdRef.current;
     const calendarVisibilityVersion = calendarVisibilityVersionRef.current;
@@ -288,6 +311,14 @@ export function useCalendarView(input: UseCalendarViewInput): CalendarViewState 
         periodError: '表示期間を読み込めませんでした',
       }));
       return false;
+    } finally {
+      if (mountedRef.current && requestId === requestIdRef.current) {
+        transitionInFlightRef.current = false;
+        if (deferredRefreshRef.current) {
+          deferredRefreshRef.current = false;
+          setDeferredRefreshRevision((revision) => revision + 1);
+        }
+      }
     }
   }, [resolveCalendarVisibility]);
 
@@ -453,8 +484,8 @@ export function useCalendarView(input: UseCalendarViewInput): CalendarViewState 
   }, []);
 
   const visibleOccurrences = useMemo(
-    () => state.snapshot.isCalendarVisible ? state.snapshot.occurrences : [],
-    [state.snapshot.occurrences, state.snapshot.isCalendarVisible],
+    () => getVisibleOccurrences(state.snapshot.occurrences, state.snapshot.isCalendarVisible, input.externalEvents?.canShow),
+    [state.snapshot.occurrences, state.snapshot.isCalendarVisible, input.externalEvents?.canShow],
   );
   const twoDayDays = useMemo(
     () =>

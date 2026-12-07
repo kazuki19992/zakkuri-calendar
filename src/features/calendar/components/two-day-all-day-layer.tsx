@@ -1,3 +1,4 @@
+import { calendarEventDisplayTitle, getCalendarEventAction, type CalendarEventActions } from '../calendar-event-actions';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { getEventColor } from '@/constants/event-colors';
@@ -12,7 +13,7 @@ function withOpacity(color: string, opacity: number): string {
   return color;
 }
 
-export function TwoDayAllDayLayer({ layout, columnWidth, height, rowHeight, visibleStartIndex, visibleDayCount, top = 58, hideOffscreen = false, onEditEvent, savedEventId, savedDayIndex }: Readonly<{
+export function TwoDayAllDayLayer({ layout, columnWidth, height, rowHeight, visibleStartIndex, visibleDayCount, top = 58, hideOffscreen = false, onEditEvent, onOpenExternalEvent, savedEventId, savedDayIndex }: Readonly<{
   layout: TwoDayAllDayLayout;
   columnWidth: number;
   height: number;
@@ -24,6 +25,7 @@ export function TwoDayAllDayLayer({ layout, columnWidth, height, rowHeight, visi
   savedEventId?: string;
   savedDayIndex?: number;
   onEditEvent?(id: string, originalOccurrenceDate?: string): void;
+  onOpenExternalEvent?: CalendarEventActions['onOpenExternalEvent'];
 }>) {
   const theme = useTheme();
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
@@ -44,7 +46,7 @@ export function TwoDayAllDayLayer({ layout, columnWidth, height, rowHeight, visi
       const textStyle = isFaded
         ? getTimelineGradientTextStyle(segment.opacityStops, labelOpacityOffset, color, theme, eventText)
         : { color: item.colorId === 'holiday' ? theme.calendarHoliday : eventText };
-      const highlighted = savedEventId === item.eventId && savedDayIndex !== undefined
+      const highlighted = item.externalEvent === undefined && savedEventId === item.eventId && savedDayIndex !== undefined
         && segment.startIndex <= savedDayIndex && savedDayIndex < segment.startIndex + segment.spanDays;
       const continuedEdges = [
         !segment.startsAtRangeStart && styles.continuesFromPrevious,
@@ -60,7 +62,7 @@ export function TwoDayAllDayLayer({ layout, columnWidth, height, rowHeight, visi
         {highlighted ? <View pointerEvents="none" testID={`two-day-calendar.all-day-segment.${segment.id}.saved`}
           style={[styles.savedOutline, continuedEdges, { borderColor: theme.calendarAccent }]} /> : null}
         <View pointerEvents="none" style={[styles.label, { left: labelLeft }]}>
-          <Text numberOfLines={1} maxFontSizeMultiplier={1.5} style={[styles.title, item.kind !== 'holiday' && styles.eventTitle, textStyle]}>{item.title}</Text>
+          <Text numberOfLines={1} maxFontSizeMultiplier={1.5} style={[styles.title, item.kind !== 'holiday' && styles.eventTitle, textStyle]}>{calendarEventDisplayTitle(item, visibleDayCount === 7 && segment.spanDays === 1)}</Text>
           <Text numberOfLines={1} maxFontSizeMultiplier={1.5} style={[styles.time, textStyle]}>{item.temporalLabel}</Text>
         </View>
       </>;
@@ -73,12 +75,11 @@ export function TwoDayAllDayLayer({ layout, columnWidth, height, rowHeight, visi
       segment.isFuzzyRange ? styles.fuzzy : null,
       segment.isFuzzyRange ? { borderColor: theme.background } : null,
       continuedEdges];
-      return item.isInteractive && onEditEvent ? <Pressable key={segment.id} testID={testID}
+      const onPress = getCalendarEventAction(item, { onEditEvent, onOpenExternalEvent });
+      return item.isInteractive && onPress ? <Pressable key={segment.id} testID={testID}
         accessibilityElementsHidden={hideOffscreen && !overlapsVisibleRange} importantForAccessibility={hideOffscreen && !overlapsVisibleRange ? 'no-hide-descendants' : 'auto'}
         accessibilityRole="button" accessibilityLabel={item.accessibilityLabel}
-        onPress={() => item.eventId === null ? undefined : item.originalOccurrenceDate === undefined
-          ? onEditEvent?.(item.eventId)
-          : onEditEvent?.(item.eventId, item.originalOccurrenceDate)}
+        onPress={onPress}
         style={({ pressed }) => [...style, pressed && styles.pressed]}>{content}</Pressable>
         : <View key={segment.id} testID={testID} accessibilityElementsHidden={hideOffscreen && !overlapsVisibleRange} importantForAccessibility={hideOffscreen && !overlapsVisibleRange ? 'no-hide-descendants' : 'auto'} accessible accessibilityRole="text" accessibilityLabel={item.accessibilityLabel} style={style}>{content}</View>;
     })}

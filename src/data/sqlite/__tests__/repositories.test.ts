@@ -434,8 +434,8 @@ describe('SQLite repositories', () => {
     expect(db.run).not.toHaveBeenCalled();
   });
 
-  it('constructs one complete repository container', () => {
+  it('通常の予定とGoogleの予定を別のRepositoryとして公開する', () => {
     const container = createRepositoryContainer(createDatabaseDouble().database);
-    expect(Object.keys(container).sort()).toEqual(['calendars', 'events', 'notifications', 'settings', 'temporalDefinitions']);
+    expect(Object.keys(container).sort()).toEqual(['calendars', 'events', 'googleSync', 'notifications', 'settings', 'temporalDefinitions']);
   });
 });

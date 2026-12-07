@@ -1,5 +1,6 @@
 import { CalendarAppearanceProvider } from '@/features/calendar/calendar-appearance-provider';
 import { ROUGH_TIME_SETTINGS_TITLE } from '@/features/settings/temporal-preferences-model';
+import { ExternalCalendarsProvider } from '@/features/external-calendars/external-calendars-provider';
 import { NotificationProvider } from '@/features/notifications/notification-context';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { Platform, useColorScheme } from 'react-native';
@@ -31,20 +32,24 @@ function AppStack() {
     animation: 'slide_from_right',
   } as const;
   return (
-  <CalendarRefreshProvider>
-    <NotificationProvider>
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="calendar/day/[date]" options={{ headerShown: false, gestureEnabled: false, animation: 'none' }} />
-      <Stack.Screen name="events/new" options={eventSheetOptions} />
-      <Stack.Screen name="events/detail/[id]" options={{ ...eventSheetOptions, headerShown: false }} />
-      <Stack.Screen name="events/[id]" options={eventSheetOptions} />
-      <Stack.Screen name="settings/notifications" options={{ ...settingsHeader, title: '通知' }} />
-      <Stack.Screen name="settings/temporal/index" options={{ ...settingsHeader, title: ROUGH_TIME_SETTINGS_TITLE }} />
-      <Stack.Screen name="settings/temporal/[id]" options={{ ...settingsHeader, title: ROUGH_TIME_SETTINGS_TITLE }} />
-      <Stack.Screen name="settings" options={{ ...settingsHeader, title: '設定' }} />
-    </Stack>
-  </NotificationProvider>
-  </CalendarRefreshProvider>
+    <CalendarRefreshProvider>
+      <NotificationProvider>
+        <ExternalCalendarsProvider>
+          <Stack screenOptions={{ headerShown: false }}>
+            <Stack.Screen name="calendar/day/[date]" options={{ headerShown: false, gestureEnabled: false, animation: 'none' }} />
+            <Stack.Screen name="events/new" options={eventSheetOptions} />
+            <Stack.Screen name="events/detail/[id]" options={{ ...eventSheetOptions, headerShown: false }} />
+            <Stack.Screen name="events/external/[id]" options={eventSheetOptions} />
+            <Stack.Screen name="events/[id]" options={eventSheetOptions} />
+            <Stack.Screen name="settings/notifications" options={{ ...settingsHeader, title: '通知' }} />
+            <Stack.Screen name="settings/external-calendars" options={{ ...settingsHeader, title: '外部カレンダー' }} />
+            <Stack.Screen name="settings/temporal/index" options={{ ...settingsHeader, title: ROUGH_TIME_SETTINGS_TITLE }} />
+            <Stack.Screen name="settings/temporal/[id]" options={{ ...settingsHeader, title: ROUGH_TIME_SETTINGS_TITLE }} />
+            <Stack.Screen name="settings" options={{ ...settingsHeader, title: '設定' }} />
+          </Stack>
+        </ExternalCalendarsProvider>
+      </NotificationProvider>
+    </CalendarRefreshProvider>
   );
 }
 

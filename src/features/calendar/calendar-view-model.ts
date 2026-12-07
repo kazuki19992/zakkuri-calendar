@@ -1,6 +1,6 @@
+import { calendarEventSourceLabel, type ExternalEventLocation } from './calendar-event-actions';
 import {deadlineWarningLabel} from '@/domain/calendar/relative-recurrence';
-import type { CalendarEvent } from '@/domain/calendar/event';
-import type { EventOccurrence } from '@/domain/calendar/event-occurrence';
+import { type CalendarDisplayEvent, type CalendarDisplayOccurrence } from './external-calendar-occurrence';
 import type { HolidayRangeResult } from '@/domain/calendar/holiday';
 
 export type HolidaySupport = 'available' | 'unsupported';
@@ -16,13 +16,14 @@ export type AgendaItemViewModel = Readonly<{
   id: string;
   eventId: string;
   originalOccurrenceDate?: string;
+  externalEvent?: ExternalEventLocation;
   title: string;
   temporalLabel: string;
   rangeLabel?: string;
   accessibilityLabel: string;
 }>;
 
-export function isResolvedRelativeEvent(event: CalendarEvent): boolean {
+export function isResolvedRelativeEvent(event: CalendarDisplayEvent): boolean {
   return event.temporalType === 'fuzzy' && event.resolutionContext !== null;
 }
 
@@ -31,12 +32,12 @@ function formatShortDate(date: string): string {
   return `${month}月${day}日`;
 }
 
-function formatOccurrenceRange(occurrence: EventOccurrence): string {
+function formatOccurrenceRange(occurrence: CalendarDisplayOccurrence): string {
   return `${formatShortDate(occurrence.occurrenceStartDate)}〜${formatShortDate(occurrence.occurrenceThroughDate)}`;
 }
 
 /** 発生回が占有する包含期間内の日付を、月表示・予定一覧に含める。 */
-export function occursOnCalendarDate(occurrence: EventOccurrence, date: string): boolean {
+export function occursOnCalendarDate(occurrence: CalendarDisplayOccurrence, date: string): boolean {
   return occurrence.occurrenceStartDate <= date && date <= occurrence.occurrenceThroughDate;
 }
 
@@ -55,7 +56,7 @@ export function getHolidayInfo(
 }
 
 export function getTemporalLabel(
-  event: CalendarEvent,
+  event: CalendarDisplayEvent,
   definitionLabels: ReadonlyMap<string, string>,
 ): string {
   if (event.temporalType === 'exact') return event.startTime;
@@ -67,7 +68,7 @@ export function getTemporalLabel(
 }
 
 export function createAgendaItems(
-  occurrences: readonly EventOccurrence[],
+  occurrences: readonly CalendarDisplayOccurrence[],
   definitionLabels: ReadonlyMap<string, string>,
 ): readonly AgendaItemViewModel[] {
   return occurrences.map((occurrence) => {
@@ -79,15 +80,17 @@ export function createAgendaItems(
     return {
       ...(isFuzzyRange ? { kind: 'fuzzyRange' as const } : {}),
       id: occurrence.key,
+      ...(occurrence.externalEvent === undefined ? {} : { externalEvent: occurrence.externalEvent }),
       eventId: occurrence.occurrenceIdentity?.seriesEventId ?? occurrence.eventId,
       ...(occurrence.occurrenceIdentity === null
         ? {}
         : { originalOccurrenceDate: occurrence.occurrenceIdentity.originalOccurrenceDate }),
-      title: deadlineWarningLabel(event)?`要確認・${event.title}`:event.title,
+      title: event.temporalType === 'fuzzy' && deadlineWarningLabel(event) ? `要確認・${event.title}` : event.title,
       temporalLabel,
       ...(rangeLabel === null ? {} : { rangeLabel }),
       accessibilityLabel: [
         event.title,
+        calendarEventSourceLabel(occurrence.externalEvent),
         temporalLabel,
         isFuzzyRange ? '相対予定' : null,
         occurrence.isRecurring ? '繰り返し予定' : null,

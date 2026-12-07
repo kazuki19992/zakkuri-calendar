@@ -1,3 +1,4 @@
+import type { CalendarEventActions } from '../calendar-event-actions';
 import { Radii, Spacing, Typography } from '@/constants/theme';
 import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -12,7 +13,7 @@ import { AllDayRegion } from './all-day-region';
 const hourLines = Array.from({ length: 25 }, (_, hour) => hour);
 
 
-export function TwoDayColumn({ day, variant = 'summary', scale = 1, headerHeight = 58, sharedAllDayHeight = 44, hiddenAllDayItemCount = 0, onOpenAllDayList, hidden = false, compactTimeline = false, columnWidth, savedItemId, tapGuard, onEditEvent, onCreateExactAt }: Readonly<{
+export function TwoDayColumn({ day, variant = 'summary', scale = 1, headerHeight = 58, sharedAllDayHeight = 44, hiddenAllDayItemCount = 0, onOpenAllDayList, hidden = false, compactTimeline = false, columnWidth, savedItemId, tapGuard, onEditEvent, onOpenExternalEvent, onCreateExactAt }: Readonly<{
   day: TwoDayViewModel;
   variant?: 'summary' | 'timeline';
   scale?: number;
@@ -26,6 +27,7 @@ export function TwoDayColumn({ day, variant = 'summary', scale = 1, headerHeight
   savedItemId?: string;
   tapGuard?: ReturnType<typeof createTimelineTouchSession>;
   onEditEvent?(id: string, originalOccurrenceDate?: string): void;
+  onOpenExternalEvent?: CalendarEventActions['onOpenExternalEvent'];
   onCreateExactAt?(date: string, startTime: string): void;
 }>) {
   const theme = useTheme();
@@ -52,7 +54,7 @@ export function TwoDayColumn({ day, variant = 'summary', scale = 1, headerHeight
         }}
       >
         {day.timelineItems.map((item) => <TimelineEventBlock key={item.id} item={item} scale={scale} compact={compactTimeline}
-          highlighted={savedItemId === item.id} onPress={onEditEvent} />)}
+          highlighted={savedItemId === item.id} onPress={onEditEvent} onOpenExternalEvent={onOpenExternalEvent} />)}
         {hourLines.map((hour) => (
           <View
             key={hour}

@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { CalendarEvent } from '@/domain/calendar/event';
-import type { AppDatabase } from '../database';
+import type { AppDatabase, AppDatabaseParameters } from '../database';
 import { openNodeSqliteDatabase, openNodeSqliteDatabaseAsync } from '@/test/node-sqlite-database';
 import { openDatabaseAsync } from 'expo-sqlite';
 
@@ -11,6 +11,7 @@ import { migrateDatabase, LATEST_SCHEMA_VERSION } from '../migrations';
 import { createRepositoryContainer } from '../repository-container';
 import { createLegacySchema } from '@/test/fixtures/sqlite-legacy-schema';
 import { expandEventOccurrences } from '@/domain/calendar/event-occurrence';
+import { temporalDefinitionToken } from '@/domain/temporal/temporal-preferences';
 
 jest.mock('expo-sqlite', () => ({ openDatabaseAsync: jest.fn() }));
 
@@ -101,6 +102,54 @@ describe('実SQLiteによるMVP保存回帰', () => {
     await repositories.events.delete(event.id);
     expect(await repositories.events.getById(event.id)).toBeNull();
     expect(await database.all('SELECT * FROM event_reminders')).toEqual([]);
+  });
+
+  it('個人予定の保存中は別接続のGoogle同期が割り込まず、双方の更新を保存できる', async () => {
+    await migrateDatabase(database, environment);
+    const repositories = createRepositoryContainer(database);
+    const definition = await repositories.temporalDefinitions.getById('personal-default:morning');
+    expect(definition).not.toBeNull();
+    const background = await openNodeSqliteDatabase(join(directory, 'synthetic.db'));
+    try {
+      await background.database.exec('PRAGMA busy_timeout = 0;');
+      const updateGoogleCursor = () => background.database.run(
+        `INSERT INTO google_calendar_sync_state
+           (connection_id, sync_token, revision, last_synced_at, from_date, until_date, time_min, time_max)
+         VALUES ('google-test', 'next-token', 1, $now, '2026-12-01', '2026-12-02', $now, $now)`,
+        { $now: now },
+      );
+      let contenderWaited = false;
+      const foreground: AppDatabase = {
+        ...database,
+        exclusiveTransaction: (task, ...options) => database.exclusiveTransaction(async transaction => {
+          await task({
+            ...transaction,
+            first: async <T>(sql: string, parameters?: AppDatabaseParameters) => {
+              const row = await transaction.first<T>(sql, parameters);
+              // 個人予定の保存が定義を検証した直後に、別接続から同期結果の書き込みを試みる。
+              try {
+                await updateGoogleCursor();
+              } catch (error) {
+                if (!/database is locked/.test(String(error))) throw error;
+                contenderWaited = true;
+              }
+              return row;
+            },
+          });
+        }, ...options),
+      };
+      await expect(createRepositoryContainer(foreground).events.create(aggregate, {
+        id: definition!.id, token: temporalDefinitionToken(definition!),
+      })).resolves.toBeUndefined();
+      expect(contenderWaited).toBe(true);
+      await updateGoogleCursor();
+
+      expect(await repositories.events.getById(event.id)).toEqual(aggregate);
+      expect(await database.first('SELECT sync_token FROM google_calendar_sync_state'))
+        .toEqual({ sync_token: 'next-token' });
+    } finally {
+      await background.close();
+    }
   });
 
   it('通知のSQL書込み失敗では変更前の予定と通知へrollbackして再試行できる', async () => {

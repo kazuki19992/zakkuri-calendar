@@ -79,3 +79,11 @@ describe('設定画面', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 });
+
+it('外部カレンダーの設定を専用画面で開く', async () => {
+  const onOpenExternalCalendarSettings = jest.fn();
+  await render(<SettingsScreen duration={duration} holidays={holidays} weekStart={weekStart}
+    onOpenExternalCalendarSettings={onOpenExternalCalendarSettings} />);
+  await fireEvent.press(screen.getByRole('button', { name: '外部カレンダー' }));
+  expect(onOpenExternalCalendarSettings).toHaveBeenCalledTimes(1);
+});

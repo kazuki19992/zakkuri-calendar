@@ -57,7 +57,7 @@ export class SqliteTemporalDefinitionRepository implements TemporalDefinitionRep
         });
       }
       if (rangeChanged) await tx.run('UPDATE notification_sync_state SET desired_revision=desired_revision+1 WHERE id=1');
-    });
+    }, 'write');
   }
 
   async listEnabled(calendarId: string): Promise<TemporalDefinition[]> {

@@ -35,17 +35,19 @@ function timeLabel(event: ExternalCalendarEvent): string {
   return `${startLabel}〜${endLabel}`;
 }
 
-export function useExternalEventDetail({ id, calendarId, source, date, visible, getEvent, revision }: Readonly<{
+export function useExternalEventDetail({ id, calendarId, source, date, access, getEvent, revision, retryAccess }: Readonly<{
   id?: string;
   calendarId?: string;
   source?: ExternalCalendarEvent['source'];
   date?: string;
-  visible: boolean;
+  access: 'visible' | 'hidden' | 'loading' | 'error';
   getEvent(source: ExternalCalendarEvent['source'], calendarId: string, id: string, date: string): Promise<ExternalCalendarEvent | null>;
   revision: number;
+  retryAccess(): void;
 }>): ExternalEventDetailState {
   const [attempt, setAttempt] = useState(0);
-  const key = visible && id && calendarId && source && isCalendarDate(date)
+  const valid = Boolean(id && calendarId && source && isCalendarDate(date));
+  const key = access === 'visible' && valid
     ? JSON.stringify([source, calendarId, id, date, revision, attempt]) : null;
   const [loaded, setLoaded] = useState<{ key: string; result: Result }>();
   const [failedLinkKey, setFailedLinkKey] = useState<string | null>(null);
@@ -67,12 +69,13 @@ export function useExternalEventDetail({ id, calendarId, source, date, visible, 
     return () => { active = false; };
   }, [calendarId, date, getEvent, id, key, source]);
 
-  const result: Result = key === null ? { status: 'missing' }
+  const result: Result = valid && (access === 'loading' || access === 'error') ? { status: access }
+    : key === null ? { status: 'missing' }
     : loaded?.key === key ? loaded.result : { status: 'loading' };
   return {
     ...result,
     linkError: key !== null && failedLinkKey === key ? 'Google カレンダーを開けませんでした。' : null,
-    retry: () => setAttempt((value) => value + 1),
+    retry: access === 'error' ? retryAccess : () => setAttempt((value) => value + 1),
     openInGoogle: async () => {
       if (result.status !== 'ready' || result.googleUrl === null) return;
       try {

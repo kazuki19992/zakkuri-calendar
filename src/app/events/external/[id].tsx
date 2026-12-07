@@ -12,9 +12,15 @@ export default function ExternalEventDetailRoute() {
   const source = rawSource === 'google' || rawSource === 'apple' ? rawSource : undefined;
   const external = useExternalCalendars();
   const canShow = useExternalCalendarVisibility(external);
+  const setupStatus = external.membership === 'unknown' ? external.membershipStatus
+    : source === 'google' ? external.googleConnectionStatus : external.appleSelectionStatus;
+  const access = !external.enabled || source === undefined || typeof calendarId !== 'string'
+    || typeof id !== 'string' || external.membership === 'inactive' ? 'hidden'
+    : setupStatus !== 'ready' ? setupStatus
+      : canShow(source, calendarId) ? 'visible' : 'hidden';
   const state = useExternalEventDetail({
     id, source, calendarId, date, getEvent: external.getEvent, revision: external.revision,
-    visible: source !== undefined && typeof calendarId === 'string' && typeof id === 'string' && canShow(source, calendarId),
+    access, retryAccess: external.retryInitialization,
   });
   return <ExternalEventDetailScreen state={state} source={source} onClose={router.back} />;
 }

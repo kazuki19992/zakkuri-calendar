@@ -161,7 +161,8 @@ function formatTemporalLabel(event: CalendarDisplayEvent, definition: TemporalDe
   if (event.temporalType === 'allDay') return '終日';
   if (event.duration.type === 'instant') return `${event.startTime}・瞬間`;
   if (event.duration.type === 'undetermined') return `${event.startTime}・未定`;
-  return `${event.startTime}・${event.duration.minutes}分`;
+  const minutes = 'elapsedMinutes' in event ? event.elapsedMinutes : event.duration.minutes;
+  return `${event.startTime}・${minutes}分`;
 }
 
 function opacityAt(

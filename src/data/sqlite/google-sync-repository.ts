@@ -284,6 +284,7 @@ export class SqliteGoogleSyncRepository implements GoogleSyncRepository {
       if (error === cancelled) return false;
       throw error;
     }
-    return !signal?.aborted;
+    // コミット後の中止要求で、保存済みの同期を取り消し扱いにしない。
+    return true;
   }
 }

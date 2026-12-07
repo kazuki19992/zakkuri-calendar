@@ -7,7 +7,7 @@ import type { ExternalEventLocation } from './calendar-event-actions';
 
 type ExternalDisplayEvent = Readonly<{ title: string; colorId: 'gray' }> & (
   | Readonly<{ temporalType: 'allDay' }>
-  | Readonly<{ temporalType: 'exact'; startTime: string; duration: ExactDuration }>
+  | Readonly<{ temporalType: 'exact'; startTime: string; duration: ExactDuration; elapsedMinutes: number }>
 );
 
 type ExternalCalendarOccurrence = Omit<EventOccurrence, 'event' | 'occurrenceIdentity'> & Readonly<{
@@ -49,15 +49,22 @@ export function createExternalCalendarOccurrence(
   const startMinute = start.getHours() * 60 + start.getMinutes();
   const endMinute = end.getHours() * 60 + end.getMinutes()
     + (end.getSeconds() === 0 && end.getMilliseconds() === 0 ? 0 : 1);
-  // 既存の時刻軸は全日が1440分。UTCの経過分ではなく端末時刻で開始・終了を配置する。
+  // 既存の時刻軸は全日が1440分。開始・終了を端末時刻で配置する。
   const wallMinutes = differenceInCalendarDays(end, start) * 1440 + endMinute - startMinute;
-  const duration: ExactDuration = start.getTime() === end.getTime()
+  const elapsedMilliseconds = end.getTime() - start.getTime();
+  const duration: ExactDuration = elapsedMilliseconds === 0
     ? { type: 'instant' }
     : { type: 'fixed', minutes: Math.max(1, wallMinutes) };
   return {
     ...identity,
     occurrenceStartDate: startDate,
     occurrenceThroughDate: endMinute === 0 && startDate < endDate ? offsetCalendarDate(endDate, -1) : endDate,
-    event: { ...style, temporalType: 'exact', startTime: format(start, 'HH:mm'), duration },
+    event: {
+      ...style,
+      temporalType: 'exact',
+      startTime: format(start, 'HH:mm'),
+      duration,
+      elapsedMinutes: Math.ceil(elapsedMilliseconds / 60_000),
+    },
   };
 }

@@ -21,6 +21,7 @@
 - 購入、復元、資格失効。資格がない端末で外部カレンダーの照会が始まらないこと。
 - Google API の認可、追加・変更・削除、端末の復帰、実機でのバックグラウンドタスク起動、解除。
 - iCloud と OS に追加した Google カレンダーの選択と解除、iPhone・iPad両方の表示、両経路の同時表示、OSで権限を取り消した時の表示。
+- 初回のカレンダー権限付与の直後に一覧が出ること。外部予定の詳細を直接開いた場合に、読み込み中と読み込み失敗を表示し、再読み込みで復帰できること。
 - タイムゾーン、日跨ぎ、複数日終日、繰り返し予定の変更・削除。
 
 [StoreKit](https://developer.apple.com/documentation/storekit/in-app-purchase) · [Google の iOS 向け OAuth](https://developers.google.com/identity/sign-in/ios/api-access) · [Expo SDK 58 のバックグラウンド実行](https://docs.expo.dev/versions/v58.0.0/sdk/background-task/) · [EventKit のアクセス権限](https://developer.apple.com/documentation/eventkit/accessing-the-event-store)

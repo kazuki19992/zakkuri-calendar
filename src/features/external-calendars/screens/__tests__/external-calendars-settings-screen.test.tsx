@@ -17,12 +17,13 @@ function settings(overrides: Partial<ReturnType<typeof useExternalCalendars>> = 
   const action = () => jest.fn().mockResolvedValue(undefined);
   return {
     enabled: true, googleAvailable: true, busy: false, membership: 'active',
+    membershipStatus: 'ready', googleConnectionStatus: 'ready', appleSelectionStatus: 'ready',
     google: { kind: 'disconnected' }, lastGoogleSyncAt: null,
     applePermission: 'undetermined', appleCalendars: [], appleCalendarIds: [],
     error: null, revision: 0, listEvents: jest.fn().mockResolvedValue([]),
     getEvent: jest.fn().mockResolvedValue(null), requestApplePermission: action(),
     toggleAppleCalendar: action(), connectGoogle: action(), disconnectGoogle: action(),
-    syncGoogle: action(), purchase: action(), restore: action(),
+    syncGoogle: action(), purchase: action(), restore: action(), retryInitialization: jest.fn(),
     ...overrides,
   };
 }

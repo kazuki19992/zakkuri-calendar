@@ -24,12 +24,16 @@ export type ExternalCalendarEvent = Readonly<{
 type GoogleConnection = { kind: 'disconnected' } | { kind: 'reconnect' } | { kind: 'connected'; calendarId: string; label: string };
 type ApplePermission = Awaited<ReturnType<typeof appleDevice.getPermission>>;
 type AppleCalendars = Awaited<ReturnType<typeof appleDevice.listCalendars>>;
+type LoadStatus = 'loading' | 'ready' | 'error';
 
 export type ExternalCalendarsContext = Readonly<{
   enabled: boolean;
   googleAvailable: boolean;
   busy: boolean;
   membership: 'unknown' | 'active' | 'inactive';
+  membershipStatus: LoadStatus;
+  googleConnectionStatus: LoadStatus;
+  appleSelectionStatus: LoadStatus;
   google: GoogleConnection;
   lastGoogleSyncAt: string | null;
   applePermission: ApplePermission;
@@ -39,6 +43,7 @@ export type ExternalCalendarsContext = Readonly<{
   revision: number;
   listEvents(from: string, through: string): Promise<ExternalCalendarEvent[]>;
   getEvent(source: ExternalCalendarEvent['source'], calendarId: string, id: string, date: string): Promise<ExternalCalendarEvent | null>;
+  retryInitialization(): void;
   requestApplePermission(): Promise<void>;
   toggleAppleCalendar(id: string): Promise<void>;
   connectGoogle(): Promise<void>;
@@ -52,8 +57,10 @@ const DISCONNECTED = { kind: 'disconnected' } as const;
 const noAction = async () => {};
 const DISABLED: ExternalCalendarsContext = {
   enabled: false, googleAvailable: false, busy: false, membership: 'unknown', google: DISCONNECTED,
+  membershipStatus: 'ready', googleConnectionStatus: 'ready', appleSelectionStatus: 'ready',
   lastGoogleSyncAt: null, applePermission: 'undetermined', appleCalendars: [], appleCalendarIds: [],
   error: null, revision: 0, listEvents: async () => [], getEvent: async () => null,
+  retryInitialization: () => {},
   requestApplePermission: noAction, toggleAppleCalendar: noAction, connectGoogle: noAction, disconnectGoogle: noAction,
   syncGoogle: noAction, purchase: noAction, restore: noAction,
 };
@@ -71,6 +78,10 @@ export function ExternalCalendarsProvider({ children }: PropsWithChildren) {
 function DeviceCalendarsProvider({ children }: PropsWithChildren) {
   const { googleSync: repository } = useRepositories();
   const [membership, setMembership] = useState<ExternalCalendarsContext['membership']>('unknown');
+  const [membershipStatus, setMembershipStatus] = useState<LoadStatus>('loading');
+  const [googleConnectionStatus, setGoogleConnectionStatus] = useState<LoadStatus>(googleConfigured ? 'loading' : 'ready');
+  const [appleSelectionStatus, setAppleSelectionStatus] = useState<LoadStatus>('loading');
+  const [initializationAttempt, setInitializationAttempt] = useState(0);
   const [google, setGoogle] = useState<GoogleConnection>(DISCONNECTED);
   const [lastGoogleSyncAt, setLastGoogleSyncAt] = useState<string | null>(null);
   const [applePermission, setApplePermission] = useState<ApplePermission>('undetermined');
@@ -83,6 +94,7 @@ function DeviceCalendarsProvider({ children }: PropsWithChildren) {
   const operation = useRef<{ controller: AbortController; result: Promise<boolean> } | null>(null);
   const actionRunning = useRef(false);
   const appleSelectionVersion = useRef(0);
+  const latestMembershipCheck = useRef<Promise<boolean> | null>(null);
   const blocked = useRef(false);
 
   const changed = useCallback(() => setRevision(value => value + 1), []);
@@ -91,11 +103,22 @@ function DeviceCalendarsProvider({ children }: PropsWithChildren) {
     operation.current = null;
   }, []);
 
-  const refreshMembership = useCallback(async () => {
-    const active = await appleDevice.getMembership(membershipProductIds);
-    setMembership(active ? 'active' : 'inactive');
-    if (!active) cancelSync();
-    return active;
+  const refreshMembership = useCallback((): Promise<boolean> => {
+    setMembershipStatus(previous => previous === 'error' ? 'loading' : previous);
+    // 古い照会を待っている呼び出し元も、最新の資格判定を使う。
+    const check: Promise<boolean> = appleDevice.getMembership(membershipProductIds).then(active => {
+      if (latestMembershipCheck.current !== check) return latestMembershipCheck.current ?? false;
+      setMembership(active ? 'active' : 'inactive');
+      setMembershipStatus('ready');
+      if (!active) cancelSync();
+      return active;
+    }, (failure: unknown) => {
+      if (latestMembershipCheck.current !== check) return latestMembershipCheck.current ?? false;
+      setMembershipStatus('error');
+      throw failure;
+    });
+    latestMembershipCheck.current = check;
+    return check;
   }, [cancelSync]);
 
   const refreshApple = useCallback(async () => {
@@ -123,9 +146,13 @@ function DeviceCalendarsProvider({ children }: PropsWithChildren) {
     }).then(async outcome => {
       if (controller.signal.aborted) return true;
       if (outcome.kind === 'inactive') setLastGoogleSyncAt(null);
-      if (outcome.kind === 'disconnected') setGoogle(DISCONNECTED);
+      if (outcome.kind === 'disconnected') {
+        setGoogle(DISCONNECTED);
+        setGoogleConnectionStatus('ready');
+      }
       if (outcome.kind === 'reconnect') {
         setGoogle({ kind: 'reconnect' });
+        setGoogleConnectionStatus('ready');
         setLastGoogleSyncAt(null);
         changed();
       }
@@ -133,6 +160,7 @@ function DeviceCalendarsProvider({ children }: PropsWithChildren) {
         const connection = await repository.getDeviceConnection();
         if (controller.signal.aborted || connection?.id !== outcome.calendarId) return true;
         setGoogle({ kind: 'connected', calendarId: connection.id, label: connection.label });
+        setGoogleConnectionStatus('ready');
         setLastGoogleSyncAt(outcome.lastSyncedAt);
         changed();
       }
@@ -170,19 +198,30 @@ function DeviceCalendarsProvider({ children }: PropsWithChildren) {
       delay = success ? 60_000 : Math.min(delay * 2, 480_000);
       timer = setTimeout(() => { void poll(); }, delay * (0.75 + Math.random() * 0.5));
     }
-    async function load() {
+    async function loadAppleSelection() {
+      setAppleSelectionStatus(previous => previous === 'error' ? 'loading' : previous);
       try {
         const selectionVersion = appleSelectionVersion.current;
         const [isMember, selected] = await Promise.all([refreshMembership(), repository.getAppleCalendarIds()]);
         if (cancelled) return;
         if (appleSelectionVersion.current === selectionVersion) setAppleCalendarIds(selected);
         if (isMember) await refreshApple();
-        if (cancelled) return;
-        const connection = googleConfigured ? await repository.getDeviceConnection() : null;
+        if (!cancelled) setAppleSelectionStatus('ready');
+      } catch (failure) {
+        if (!cancelled) setAppleSelectionStatus(previous => previous === 'ready' ? previous : 'error');
+        throw failure;
+      }
+    }
+    async function loadGoogleConnection() {
+      if (!googleConfigured) return;
+      setGoogleConnectionStatus(previous => previous === 'error' ? 'loading' : previous);
+      try {
+        const connection = await repository.getDeviceConnection();
         if (cancelled || blocked.current) return;
         if (connection) {
           const state = await repository.getSyncState(connection.id);
-          if (cancelled || blocked.current || (await repository.getDeviceConnection())?.id !== connection.id) return;
+          const currentConnection = await repository.getDeviceConnection();
+          if (cancelled || blocked.current || currentConnection?.id !== connection.id) return;
           setGoogle(previous => previous.kind === 'reconnect' ? previous : {
             kind: 'connected', label: connection.label, calendarId: connection.id,
           });
@@ -191,18 +230,24 @@ function DeviceCalendarsProvider({ children }: PropsWithChildren) {
           setGoogle(DISCONNECTED);
           setLastGoogleSyncAt(null);
         }
-      } catch {
-        if (!cancelled) setError('外部カレンダーの設定を読み込めませんでした。');
-      } finally {
-        if (!cancelled && googleConfigured) void poll();
+        setGoogleConnectionStatus('ready');
+      } catch (failure) {
+        if (!cancelled) setGoogleConnectionStatus(previous => previous === 'ready' ? previous : 'error');
+        throw failure;
       }
+    }
+    async function load() {
+      const results = await Promise.allSettled([loadAppleSelection(), loadGoogleConnection()]);
+      if (cancelled) return;
+      if (results.some(result => result.status === 'rejected')) setError('外部カレンダーの設定を読み込めませんでした。');
+      if (googleConfigured) void poll();
     }
     timer = setTimeout(() => { void load(); }, 0);
     return () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, [foreground, refreshApple, refreshMembership, repository, runSync]);
+  }, [foreground, initializationAttempt, refreshApple, refreshMembership, repository, runSync]);
 
   useEffect(() => {
     if (!foreground) return;
@@ -279,7 +324,9 @@ function DeviceCalendarsProvider({ children }: PropsWithChildren) {
 
   const value: ExternalCalendarsContext = {
     enabled: true, googleAvailable: googleConfigured, busy, membership, google, lastGoogleSyncAt,
+    membershipStatus, googleConnectionStatus, appleSelectionStatus,
     applePermission, appleCalendars, appleCalendarIds, error, revision, listEvents, getEvent,
+    retryInitialization: () => setInitializationAttempt(attempt => attempt + 1),
     requestApplePermission: () => act(async () => {
       if (!await refreshMembership()) return;
       await appleDevice.requestPermission();
@@ -303,6 +350,7 @@ function DeviceCalendarsProvider({ children }: PropsWithChildren) {
         const id = Crypto.randomUUID();
         await repository.setDeviceConnection({ ...user, id });
         setGoogle({ kind: 'connected', label: user.label, calendarId: id });
+        setGoogleConnectionStatus('ready');
         setLastGoogleSyncAt(null);
         changed();
       } finally {
@@ -316,6 +364,7 @@ function DeviceCalendarsProvider({ children }: PropsWithChildren) {
       try {
         await repository.setDeviceConnection(null);
         setGoogle(DISCONNECTED);
+        setGoogleConnectionStatus('ready');
         setLastGoogleSyncAt(null);
         changed();
         await disconnectDeviceGoogle();

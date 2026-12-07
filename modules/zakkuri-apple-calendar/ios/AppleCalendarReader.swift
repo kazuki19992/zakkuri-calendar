@@ -1,9 +1,11 @@
 import EventKit
 import ExpoModulesCore
 import Foundation
+import os
 
 final class AppleCalendarReader {
-  private let store = EKEventStore()
+  // 権限要求の完了は任意のキューで呼ばれる。ストアの取得と交換だけをロックし、照会は呼び出し元の直列キューで行う。
+  private let eventStore = OSAllocatedUnfairLock(uncheckedState: EKEventStore())
 
   static func permission() -> String {
     let status = EKEventStore.authorizationStatus(for: .event)
@@ -28,15 +30,22 @@ final class AppleCalendarReader {
       return
     }
 
-    let complete: @Sendable (Bool, Error?) -> Void = { _, error in
+    let complete: @Sendable (Bool, Error?) -> Void = { [eventStore] _, error in
       let status = Self.permission()
       if error != nil && status == "undetermined" {
         promise.reject("ERR_CALENDAR_PERMISSION", "カレンダーの権限を取得できませんでした")
-      } else {
-        promise.resolve(status)
+        return
       }
+
+      if status == "granted" {
+        // 許可の返却直後から、新しい権限で初期化したストアで読み取る。
+        let authorizedStore = EKEventStore()
+        eventStore.withLockUnchecked { $0 = authorizedStore }
+      }
+      promise.resolve(status)
     }
 
+    let store = eventStore.withLockUnchecked { $0 }
     if #available(iOS 17.0, *) {
       store.requestFullAccessToEvents(completion: complete)
     } else {
@@ -46,6 +55,7 @@ final class AppleCalendarReader {
 
   func listCalendars() -> [[String: String]] {
     guard Self.permission() == "granted" else { return [] }
+    let store = eventStore.withLockUnchecked { $0 }
     return store.calendars(for: .event).map { calendar in
       [
         "id": calendar.calendarIdentifier,
@@ -58,6 +68,7 @@ final class AppleCalendarReader {
   func listEvents(_ ids: [String], from: String, through: String) throws -> [[String: Any]] {
     guard Self.permission() == "granted", !ids.isEmpty else { return [] }
 
+    let store = eventStore.withLockUnchecked { $0 }
     let selected = Set(ids)
     let calendars = store.calendars(for: .event).filter { selected.contains($0.calendarIdentifier) }
     // nil や空のカレンダーで照会すると、選択外の予定を取得する可能性がある。

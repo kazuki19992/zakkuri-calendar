@@ -29,13 +29,20 @@ if (googleConfigured && !TaskManager.isTaskDefined(taskName)) {
   });
 }
 
-export async function setGoogleBackgroundRegistration(enabled: boolean) {
-  if (!googleConfigured || !await TaskManager.isAvailableAsync()) return;
-  const registered = await TaskManager.isTaskRegisteredAsync(taskName);
-  if (!enabled && registered) {
-    await BackgroundTask.unregisterTaskAsync(taskName);
-  } else if (enabled && !registered && await BackgroundTask.getStatusAsync() === BackgroundTask.BackgroundTaskStatus.Available) {
-    // 15分は iOS に指定できる実行間隔の下限。実際のタイミングは OS が決める。
-    await BackgroundTask.registerTaskAsync(taskName, { minimumInterval: 15 });
-  }
+let registrationQueue = Promise.resolve();
+
+export function setGoogleBackgroundRegistration(enabled: boolean): Promise<void> {
+  // 直前の要求を反映してから登録状態を読み直す。
+  const registration = registrationQueue.then(async () => {
+    if (!googleConfigured || !await TaskManager.isAvailableAsync()) return;
+    const registered = await TaskManager.isTaskRegisteredAsync(taskName);
+    if (!enabled && registered) {
+      await BackgroundTask.unregisterTaskAsync(taskName);
+    } else if (enabled && !registered && await BackgroundTask.getStatusAsync() === BackgroundTask.BackgroundTaskStatus.Available) {
+      // 15分は iOS に指定できる実行間隔の下限。実際のタイミングは OS が決める。
+      await BackgroundTask.registerTaskAsync(taskName, { minimumInterval: 15 });
+    }
+  });
+  registrationQueue = registration.catch(() => undefined);
+  return registration;
 }

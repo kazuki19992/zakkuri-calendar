@@ -112,7 +112,7 @@ iOS・Androidの「設定」→「データ」から、予定・メモ・設定�
 
 ## 外部カレンダー連携
 
-「ひろがる」会員は、iPhone・iPadで Google API から取得した予定と、端末のカレンダーに同期された iCloud や Google 等の予定を読み取り専用で表示できます。アプリ専用の同期サーバーは不要です。開発・配布設定と実機確認項目は [外部カレンダー連携](docs/device-calendar-integrations.md) を参照してください。
+「ひろがる」会員は、iPhone・iPadで Google API から取得した予定と、端末のカレンダーに同期された iCloud や Google 等の予定を読み取り専用で表示できます。設定の「外部カレンダー」を開くと、未加入の場合は App Store からプランを自動で読み込みます。アプリ専用の同期サーバーは不要です。開発・配布設定と実機確認項目は [外部カレンダー連携](docs/device-calendar-integrations.md) を参照してください。
 
 ## データ境界
 

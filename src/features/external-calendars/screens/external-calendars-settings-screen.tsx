@@ -5,6 +5,7 @@ import { SettingsDivider, SettingsGroup, SettingsListScroll, SettingsRow, Settin
 import { useTheme } from '@/hooks/use-theme';
 import { EXTERNAL_CALENDAR_LABELS } from '../external-calendar-labels';
 import type { useExternalCalendars } from '../external-calendars-provider';
+import { useMembershipProducts } from '../hooks/use-membership-products';
 
 type SettingsState = ReturnType<typeof useExternalCalendars>;
 
@@ -78,6 +79,35 @@ function AppleCalendarSettings({ state }: Readonly<{ state: SettingsState }>) {
   );
 }
 
+function MembershipPlanRows({ busy, purchase }: Pick<SettingsState, 'busy' | 'purchase'>) {
+  const theme = useTheme();
+  const { result, reload } = useMembershipProducts();
+  if (result.status === 'ready' && result.products.length > 0) {
+    return result.products.map((product) => (
+      <Fragment key={product.id}>
+        <SettingsRow title={product.title} value={product.period === null ? product.price : `${product.price} / ${product.period}`}
+          showChevron={false} disabled={busy} onPress={() => { void purchase(product.id); }} />
+        <SettingsDivider />
+      </Fragment>
+    ));
+  }
+  if (result.status === 'loading') {
+    return <>
+      <Text style={[settingsListStyles.note, { color: theme.textSecondary }]}>プランを読み込み中</Text>
+      <SettingsDivider />
+    </>;
+  }
+  const failed = result.status === 'error';
+  return <>
+    <Text accessibilityRole={failed ? 'alert' : undefined}
+      style={[settingsListStyles.note, { color: failed ? theme.danger : theme.textSecondary }]}>
+      {failed ? '購入プランを読み込めませんでした。' : '現在利用できるプランがありません。'}
+    </Text>
+    <SettingsRow title="プランを再読み込み" showChevron={false} disabled={busy} onPress={reload} />
+    <SettingsDivider />
+  </>;
+}
+
 export function ExternalCalendarsSettingsScreen({ state }: Readonly<{ state: SettingsState }>) {
   const theme = useTheme();
   if (!state.enabled) {
@@ -85,7 +115,7 @@ export function ExternalCalendarsSettingsScreen({ state }: Readonly<{ state: Set
       <Text style={[settingsListStyles.note, { color: theme.textSecondary }]}>外部カレンダー連携は現在利用できません。</Text>
     </SettingsListScroll>;
   }
-  const { busy, error, membership, products } = state;
+  const { busy, error, membership } = state;
   return (
     <SettingsListScroll testID="external-calendars-settings.scroll">
       {error !== null ? (
@@ -94,18 +124,7 @@ export function ExternalCalendarsSettingsScreen({ state }: Readonly<{ state: Set
       {busy ? <ActivityIndicator accessibilityLabel="処理中" color={theme.calendarAccent} /> : null}
       <SettingsGroup title="ひろがる" footer={membership === 'active' ? '会員資格を確認済みです。'
         : membership === 'unknown' ? '会員資格を確認できていません。' : '外部カレンダーを表示するには「ひろがる」への加入が必要です。'}>
-        {membership !== 'active' ? <>
-          {products.length > 0 ? products.map((product) => (
-            <Fragment key={product.id}>
-              <SettingsRow title={product.title} value={product.period === null ? product.price : `${product.price} / ${product.period}`}
-                showChevron={false} disabled={busy} onPress={() => { void state.purchase(product.id); }} />
-              <SettingsDivider />
-            </Fragment>
-          )) : <>
-            <SettingsRow title="プランを見る" showChevron={false} disabled={busy} onPress={() => { void state.loadProducts(); }} />
-            <SettingsDivider />
-          </>}
-        </> : null}
+        {membership !== 'active' ? <MembershipPlanRows busy={busy} purchase={state.purchase} /> : null}
         <SettingsRow title="購入を復元" showChevron={false} disabled={busy} onPress={() => { void state.restore(); }} />
       </SettingsGroup>
       {membership === 'active' ? <>

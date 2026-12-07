@@ -24,7 +24,6 @@ export type ExternalCalendarEvent = Readonly<{
 type GoogleConnection = { kind: 'disconnected' } | { kind: 'reconnect' } | { kind: 'connected'; calendarId: string; label: string };
 type ApplePermission = Awaited<ReturnType<typeof appleDevice.getPermission>>;
 type AppleCalendars = Awaited<ReturnType<typeof appleDevice.listCalendars>>;
-type Products = Awaited<ReturnType<typeof appleDevice.listProducts>>;
 
 export type ExternalCalendarsContext = Readonly<{
   enabled: boolean;
@@ -36,7 +35,6 @@ export type ExternalCalendarsContext = Readonly<{
   applePermission: ApplePermission;
   appleCalendars: AppleCalendars;
   appleCalendarIds: readonly string[];
-  products: Products;
   error: string | null;
   revision: number;
   listEvents(from: string, through: string): Promise<ExternalCalendarEvent[]>;
@@ -46,7 +44,6 @@ export type ExternalCalendarsContext = Readonly<{
   connectGoogle(): Promise<void>;
   disconnectGoogle(): Promise<void>;
   syncGoogle(): Promise<void>;
-  loadProducts(): Promise<void>;
   purchase(id: string): Promise<void>;
   restore(): Promise<void>;
 }>;
@@ -56,9 +53,9 @@ const noAction = async () => {};
 const DISABLED: ExternalCalendarsContext = {
   enabled: false, googleAvailable: false, busy: false, membership: 'unknown', google: DISCONNECTED,
   lastGoogleSyncAt: null, applePermission: 'undetermined', appleCalendars: [], appleCalendarIds: [],
-  products: [], error: null, revision: 0, listEvents: async () => [], getEvent: async () => null,
+  error: null, revision: 0, listEvents: async () => [], getEvent: async () => null,
   requestApplePermission: noAction, toggleAppleCalendar: noAction, connectGoogle: noAction, disconnectGoogle: noAction,
-  syncGoogle: noAction, loadProducts: noAction, purchase: noAction, restore: noAction,
+  syncGoogle: noAction, purchase: noAction, restore: noAction,
 };
 const Context = createContext<ExternalCalendarsContext>(DISABLED);
 
@@ -79,7 +76,6 @@ function DeviceCalendarsProvider({ children }: PropsWithChildren) {
   const [applePermission, setApplePermission] = useState<ApplePermission>('undetermined');
   const [appleCalendars, setAppleCalendars] = useState<AppleCalendars>([]);
   const [appleCalendarIds, setAppleCalendarIds] = useState<readonly string[]>([]);
-  const [products, setProducts] = useState<Products>([]);
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -283,7 +279,7 @@ function DeviceCalendarsProvider({ children }: PropsWithChildren) {
 
   const value: ExternalCalendarsContext = {
     enabled: true, googleAvailable: googleConfigured, busy, membership, google, lastGoogleSyncAt,
-    applePermission, appleCalendars, appleCalendarIds, products, error, revision, listEvents, getEvent,
+    applePermission, appleCalendars, appleCalendarIds, error, revision, listEvents, getEvent,
     requestApplePermission: () => act(async () => {
       if (!await refreshMembership()) return;
       await appleDevice.requestPermission();
@@ -328,9 +324,6 @@ function DeviceCalendarsProvider({ children }: PropsWithChildren) {
       }
     }, 'Google カレンダーの解除を確認できませんでした。'),
     syncGoogle: () => act(async () => { await runSync(); }, 'Google カレンダーを同期できませんでした。'),
-    loadProducts: () => act(async () => {
-      setProducts(await appleDevice.listProducts(membershipProductIds));
-    }, '購入プランを読み込めませんでした。'),
     purchase: id => act(async () => {
       if (!membershipProductIds.includes(id)) return;
       const result = await appleDevice.purchase(id);

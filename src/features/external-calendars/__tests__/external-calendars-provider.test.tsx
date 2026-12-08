@@ -12,15 +12,21 @@ const mockRepository = {
   getEvent: jest.fn(),
   listEvents: jest.fn(),
 };
+let mockEmulationEnabled = false;
+let mockMembershipProductIds: readonly string[] = ['hirogaru'];
 jest.mock('@/data/sqlite/app-database-provider', () => ({ useRepositories: () => ({ googleSync: mockRepository }) }));
 jest.mock('@/data/external-calendars/apple-device', () => ({
   appleDevice: {
     isAvailable: () => true, getMembership: jest.fn(), getPermission: jest.fn(), listCalendars: jest.fn(),
-    listEvents: jest.fn(), subscribeMembershipChange: jest.fn(),
+    listEvents: jest.fn(), subscribeMembershipChange: jest.fn(), purchase: jest.fn(), restore: jest.fn(),
     subscribeCalendarChange: () => ({ remove() {} }),
   },
 }));
-jest.mock('../device-calendar-config', () => ({ googleConfigured: true, membershipProductIds: ['hirogaru'] }));
+jest.mock('../device-calendar-config', () => ({
+  googleConfigured: true,
+  get hirogaruEmulationEnabled() { return mockEmulationEnabled; },
+  get membershipProductIds() { return mockMembershipProductIds; },
+}));
 jest.mock('../device-google-auth', () => ({}));
 jest.mock('../device-google-sync', () => ({ synchronizeDeviceGoogle: async () => ({ kind: 'skipped' }) }));
 jest.mock('../device-google-background', () => ({ setGoogleBackgroundRegistration: async () => {} }));
@@ -40,6 +46,8 @@ function deferred<T>() {
 }
 
 beforeEach(() => {
+  mockEmulationEnabled = false;
+  mockMembershipProductIds = ['hirogaru'];
   jest.resetAllMocks();
   jest.useFakeTimers();
   jest.spyOn(AppState, 'addEventListener').mockReturnValue({ remove: jest.fn() });
@@ -77,6 +85,21 @@ test('有料資格がない端末では両方の予定を取得しない', async
   expect(await result.current.listEvents(date, date)).toEqual([]);
   expect(appleDevice.listEvents).not.toHaveBeenCalled();
   expect(mockRepository.listEvents).not.toHaveBeenCalled();
+});
+
+test('開発フラグが有効ならStoreKit製品IDがなくても会員向けの端末カレンダーを使える', async () => {
+  mockEmulationEnabled = true;
+  mockMembershipProductIds = [];
+  jest.mocked(appleDevice.getMembership).mockResolvedValue(false);
+  const { result } = await renderHook(useExternalCalendars, { wrapper: ExternalCalendarsProvider });
+
+  expect(result.current).toMatchObject({ enabled: true, membership: 'active', membershipEmulated: true });
+  await waitFor(() => expect(result.current.appleCalendarIds).toEqual(['icloud']));
+  expect(await result.current.listEvents(date, date)).toContainEqual(expect.objectContaining({ source: 'apple' }));
+  await act(async () => { await result.current.purchase('hirogaru'); await result.current.restore(); });
+  expect(appleDevice.getMembership).not.toHaveBeenCalled();
+  expect(appleDevice.purchase).not.toHaveBeenCalled();
+  expect(appleDevice.restore).not.toHaveBeenCalled();
 });
 
 test('直接開いた外部予定は会員資格と連携の確認が終わるまで読み込み中になる', async () => {

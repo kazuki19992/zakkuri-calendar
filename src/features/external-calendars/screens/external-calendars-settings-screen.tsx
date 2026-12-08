@@ -115,18 +115,20 @@ export function ExternalCalendarsSettingsScreen({ state }: Readonly<{ state: Set
       <Text style={[settingsListStyles.note, { color: theme.textSecondary }]}>外部カレンダー連携は現在利用できません。</Text>
     </SettingsListScroll>;
   }
-  const { busy, error, membership } = state;
+  const { busy, error, membership, membershipEmulated } = state;
   return (
     <SettingsListScroll testID="external-calendars-settings.scroll">
       {error !== null ? (
         <Text accessibilityRole="alert" style={[settingsListStyles.note, { color: theme.danger }]}>{error}</Text>
       ) : null}
       {busy ? <ActivityIndicator accessibilityLabel="処理中" color={theme.calendarAccent} /> : null}
-      <SettingsGroup title="ひろがる" footer={membership === 'active' ? '会員資格を確認済みです。'
-        : membership === 'unknown' ? '会員資格を確認できていません。' : '外部カレンダーを表示するには「ひろがる」への加入が必要です。'}>
-        {membership !== 'active' ? <MembershipPlanRows busy={busy} purchase={state.purchase} /> : null}
-        <SettingsRow title="購入を復元" showChevron={false} disabled={busy} onPress={() => { void state.restore(); }} />
-      </SettingsGroup>
+      {membershipEmulated ? null : (
+        <SettingsGroup title="ひろがる" footer={membership === 'active' ? '会員資格を確認済みです。'
+          : membership === 'unknown' ? '会員資格を確認できていません。' : '外部カレンダーを表示するには「ひろがる」への加入が必要です。'}>
+          {membership !== 'active' ? <MembershipPlanRows busy={busy} purchase={state.purchase} /> : null}
+          <SettingsRow title="購入を復元" showChevron={false} disabled={busy} onPress={() => { void state.restore(); }} />
+        </SettingsGroup>
+      )}
       {membership === 'active' ? <>
         <GoogleSettings state={state} />
         <AppleCalendarSettings state={state} />

@@ -4,10 +4,11 @@ import * as Crypto from 'expo-crypto';
 
 import { appleDevice } from '@/data/external-calendars/apple-device';
 import { useRepositories } from '@/data/sqlite/app-database-provider';
-import { googleConfigured, membershipProductIds } from './device-calendar-config';
+import { googleConfigured, hirogaruEmulationEnabled, membershipProductIds } from './device-calendar-config';
 import { authorizeDeviceGoogle, disconnectDeviceGoogle, readDeviceGoogleToken } from './device-google-auth';
 import { setGoogleBackgroundRegistration } from './device-google-background';
 import { synchronizeDeviceGoogle } from './device-google-sync';
+import { readHirogaruMembership } from './hirogaru-membership';
 
 export type ExternalCalendarEvent = Readonly<{
   source: 'google' | 'apple';
@@ -31,6 +32,7 @@ export type ExternalCalendarsContext = Readonly<{
   googleAvailable: boolean;
   busy: boolean;
   membership: 'unknown' | 'active' | 'inactive';
+  membershipEmulated: boolean;
   membershipStatus: LoadStatus;
   googleConnectionStatus: LoadStatus;
   appleSelectionStatus: LoadStatus;
@@ -56,7 +58,7 @@ export type ExternalCalendarsContext = Readonly<{
 const DISCONNECTED = { kind: 'disconnected' } as const;
 const noAction = async () => {};
 const DISABLED: ExternalCalendarsContext = {
-  enabled: false, googleAvailable: false, busy: false, membership: 'unknown', google: DISCONNECTED,
+  enabled: false, googleAvailable: false, busy: false, membership: 'unknown', membershipEmulated: false, google: DISCONNECTED,
   membershipStatus: 'ready', googleConnectionStatus: 'ready', appleSelectionStatus: 'ready',
   lastGoogleSyncAt: null, applePermission: 'undetermined', appleCalendars: [], appleCalendarIds: [],
   error: null, revision: 0, listEvents: async () => [], getEvent: async () => null,
@@ -71,14 +73,14 @@ export function useExternalCalendars() {
 }
 
 export function ExternalCalendarsProvider({ children }: PropsWithChildren) {
-  if (!appleDevice.isAvailable() || membershipProductIds.length === 0) return <>{children}</>;
+  if (!appleDevice.isAvailable() || (!hirogaruEmulationEnabled && membershipProductIds.length === 0)) return <>{children}</>;
   return <DeviceCalendarsProvider>{children}</DeviceCalendarsProvider>;
 }
 
 function DeviceCalendarsProvider({ children }: PropsWithChildren) {
   const { googleSync: repository } = useRepositories();
-  const [membership, setMembership] = useState<ExternalCalendarsContext['membership']>('unknown');
-  const [membershipStatus, setMembershipStatus] = useState<LoadStatus>('loading');
+  const [membership, setMembership] = useState<ExternalCalendarsContext['membership']>(hirogaruEmulationEnabled ? 'active' : 'unknown');
+  const [membershipStatus, setMembershipStatus] = useState<LoadStatus>(hirogaruEmulationEnabled ? 'ready' : 'loading');
   const [googleConnectionStatus, setGoogleConnectionStatus] = useState<LoadStatus>(googleConfigured ? 'loading' : 'ready');
   const [appleSelectionStatus, setAppleSelectionStatus] = useState<LoadStatus>('loading');
   const [initializationAttempt, setInitializationAttempt] = useState(0);
@@ -106,7 +108,7 @@ function DeviceCalendarsProvider({ children }: PropsWithChildren) {
   const refreshMembership = useCallback((): Promise<boolean> => {
     setMembershipStatus(previous => previous === 'error' ? 'loading' : previous);
     // 古い照会を待っている呼び出し元も、最新の資格判定を使う。
-    const check: Promise<boolean> = appleDevice.getMembership(membershipProductIds).then(active => {
+    const check: Promise<boolean> = readHirogaruMembership().then(active => {
       if (latestMembershipCheck.current !== check) return latestMembershipCheck.current ?? false;
       setMembership(active ? 'active' : 'inactive');
       setMembershipStatus('ready');
@@ -250,7 +252,7 @@ function DeviceCalendarsProvider({ children }: PropsWithChildren) {
   }, [foreground, initializationAttempt, refreshApple, refreshMembership, repository, runSync]);
 
   useEffect(() => {
-    if (!foreground) return;
+    if (!foreground || hirogaruEmulationEnabled) return;
     const subscription = appleDevice.subscribeMembershipChange(() => {
       void refreshMembership().then(async active => {
         if (!active) return;
@@ -323,7 +325,8 @@ function DeviceCalendarsProvider({ children }: PropsWithChildren) {
   }
 
   const value: ExternalCalendarsContext = {
-    enabled: true, googleAvailable: googleConfigured, busy, membership, google, lastGoogleSyncAt,
+    enabled: true, googleAvailable: googleConfigured, busy, membership, membershipEmulated: hirogaruEmulationEnabled,
+    google, lastGoogleSyncAt,
     membershipStatus, googleConnectionStatus, appleSelectionStatus,
     applePermission, appleCalendars, appleCalendarIds, error, revision, listEvents, getEvent,
     retryInitialization: () => setInitializationAttempt(attempt => attempt + 1),
@@ -373,13 +376,13 @@ function DeviceCalendarsProvider({ children }: PropsWithChildren) {
       }
     }, 'Google カレンダーの解除を確認できませんでした。'),
     syncGoogle: () => act(async () => { await runSync(); }, 'Google カレンダーを同期できませんでした。'),
-    purchase: id => act(async () => {
+    purchase: hirogaruEmulationEnabled ? noAction : id => act(async () => {
       if (!membershipProductIds.includes(id)) return;
       const result = await appleDevice.purchase(id);
       if (result === 'purchased') await afterPurchase();
       if (result === 'pending') setError('購入の承認を待っています。');
     }, '購入を完了できませんでした。'),
-    restore: () => act(async () => {
+    restore: hirogaruEmulationEnabled ? noAction : () => act(async () => {
       await appleDevice.restore();
       await afterPurchase();
     }, '購入を復元できませんでした。'),

@@ -69,6 +69,7 @@ export default function IndexRoute() {
           restore: () => { void menu.setRemoved(calendar.id, false); },
         }))}
         calendarMenuError={localMenu.error ?? menu.error}
+        onRetryCalendarMenu={menu.retryLoad}
         onCreateCalendar={canAddCalendar ? localMenu.create : undefined}
         onOpenExternalSettings={canAddCalendar ? () => router.push('/settings/external-calendars') : undefined}
         isAddingCalendar={localMenu.busy}

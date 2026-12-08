@@ -45,7 +45,9 @@ export function useExternalCalendarMenu(external: Pick<ExternalCalendarsContext,
     return calendars;
   }, [google, appleCalendars, hasAppleAccess, isConnected]);
   const [preferences, setPreferences] = useState<Record<string, ExternalCalendarDisplayPreference>>({});
-  const [error, setError] = useState<string | null>(null);
+  const [readError, setReadError] = useState<string | null>(null);
+  const [writeError, setWriteError] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   const writing = useRef(false);
 
@@ -55,11 +57,14 @@ export function useExternalCalendarMenu(external: Pick<ExternalCalendarsContext,
     let cancelled = false;
     void Promise.all(missing.map(async (item) => [keyFor(item), await settings.getExternalCalendarDisplay(item)] as const))
       .then((entries) => {
-        if (!cancelled) setPreferences((current) => ({ ...Object.fromEntries(entries), ...current }));
+        if (!cancelled) {
+          setPreferences((current) => ({ ...Object.fromEntries(entries), ...current }));
+          setReadError(null);
+        }
       })
-      .catch(() => { if (!cancelled) setError('外部カレンダーの表示設定を読み込めませんでした'); });
+      .catch(() => { if (!cancelled) setReadError('外部カレンダーの表示設定を読み込めませんでした'); });
     return () => { cancelled = true; };
-  }, [linked, preferences, settings]);
+  }, [linked, preferences, settings, loadAttempt]);
 
   const save = async (id: string, change: Partial<ExternalCalendarDisplayPreference>) => {
     const item = linked.find((calendar) => keyFor(calendar) === id);
@@ -70,7 +75,7 @@ export function useExternalCalendarMenu(external: Pick<ExternalCalendarsContext,
     if ((change.removed !== undefined && !apple) || (previous.removed && change.removed !== false)) return;
     writing.current = true;
     setSaving(true);
-    setError(null);
+    setWriteError(null);
     const next = { ...previous, ...change };
     try {
       const appleVisibilityChange = apple && change.visible !== undefined;
@@ -84,7 +89,7 @@ export function useExternalCalendarMenu(external: Pick<ExternalCalendarsContext,
         await toggleAppleCalendar(item.calendarId);
       }
     } catch {
-      setError('外部カレンダーの表示設定を保存できませんでした');
+      setWriteError('外部カレンダーの表示設定を保存できませんでした');
     } finally {
       writing.current = false;
       setSaving(false);
@@ -100,10 +105,12 @@ export function useExternalCalendarMenu(external: Pick<ExternalCalendarsContext,
     return preferences[keyFor(key)]?.colorId ?? defaultColor(key);
   }, [preferences]);
 
+  const canRetryLoad = readError !== null && linked.some((item) => preferences[keyFor(item)] === undefined);
   return {
     canShow,
     getColor,
-    error: error ?? external.error,
+    error: (canRetryLoad ? readError : null) ?? writeError ?? external.error,
+    retryLoad: canRetryLoad ? () => setLoadAttempt((attempt) => attempt + 1) : undefined,
     setRemoved: (id: string, removed: boolean) => save(id, { removed }),
     setVisible: (id: string, visible: boolean) => save(id, { visible }),
     setColor: (id: string, colorId: EventColorId) => save(id, { colorId }),

@@ -45,6 +45,7 @@ export function CalendarSideMenu({
   isCalendarVisible,
   isCalendarVisibilityUpdating,
   calendarVisibilityError,
+  onRetryExternalCalendars,
   reduceMotion,
   onSetCalendarVisible,
   onOpenSettings,
@@ -61,6 +62,7 @@ export function CalendarSideMenu({
   isCalendarVisible: boolean;
   isCalendarVisibilityUpdating: boolean;
   calendarVisibilityError: string | null;
+  onRetryExternalCalendars?(): void;
   reduceMotion: boolean;
   onSetCalendarVisible(visible: boolean): Promise<boolean>;
   onOpenSettings(): void;
@@ -293,6 +295,11 @@ export function CalendarSideMenu({
                 {calendarVisibilityError}
               </Text>
             )}
+            {onRetryExternalCalendars ? (
+              <Pressable accessibilityRole="button" onPress={onRetryExternalCalendars} style={styles.row}>
+                <Text style={[styles.label, { color: theme.calendarAccentText }]}>外部カレンダーを再読み込み</Text>
+              </Pressable>
+            ) : null}
             <View style={[styles.divider, { backgroundColor: theme.calendarBorder }]} />
             <Pressable accessibilityRole="button" accessibilityLabel="設定を開く"
               disabled={isBusy} onPress={() => close(onOpenSettings)}

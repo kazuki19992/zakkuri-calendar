@@ -33,7 +33,7 @@ const timelineEntering = new Keyframe({
   100: { opacity: 1, transform: [{ scale: 1 }] },
 }).duration(200);
 
-export function CalendarScreen({ state, onAddEvent, onEditEvent, onOpenExternalEvent, onCreateExactAt, onOpenSettings, renderDayPreview, savedEvent, calendars, removedCalendars, calendarMenuError, onCreateCalendar, onOpenExternalSettings, isAddingCalendar }: Readonly<{
+export function CalendarScreen({ state, onAddEvent, onEditEvent, onOpenExternalEvent, onCreateExactAt, onOpenSettings, renderDayPreview, savedEvent, calendars, removedCalendars, calendarMenuError, onRetryCalendarMenu, onCreateCalendar, onOpenExternalSettings, isAddingCalendar }: Readonly<{
   state: CalendarViewState;
   savedEvent?: SavedCalendarEvent | null;
   onAddEvent(date: string): void;
@@ -44,6 +44,7 @@ export function CalendarScreen({ state, onAddEvent, onEditEvent, onOpenExternalE
   calendars?: readonly CalendarMenuEntry[];
   removedCalendars?: readonly RemovedCalendarMenuEntry[];
   calendarMenuError?: string | null;
+  onRetryCalendarMenu?(): void;
   onCreateCalendar?(name: string): Promise<boolean>;
   onOpenExternalSettings?(): void;
   isAddingCalendar?: boolean;
@@ -151,6 +152,7 @@ export function CalendarScreen({ state, onAddEvent, onEditEvent, onOpenExternalE
           isCalendarVisible={state.isCalendarVisible}
           isCalendarVisibilityUpdating={state.isCalendarVisibilityUpdating}
           calendarVisibilityError={state.calendarVisibilityError ?? calendarMenuError ?? null}
+          onRetryExternalCalendars={onRetryCalendarMenu}
           calendars={calendars} removedCalendars={removedCalendars} onCreateCalendar={onCreateCalendar}
           onOpenExternalSettings={onOpenExternalSettings} isAddingCalendar={isAddingCalendar}
           reduceMotion={reduceMotion}

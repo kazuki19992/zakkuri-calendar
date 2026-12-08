@@ -84,3 +84,23 @@ it('端末カレンダーをリストと予定表示から外し、同じ色で�
   expect(result.current.canShow('apple', 'apple')).toBe(true);
   expect(result.current.calendars.find(({ name }) => name === '家庭用')).toMatchObject({ colorId: 'purple' });
 });
+
+it('表示設定の読み込み失敗を再試行でき、成功するとエラーと操作制限が解除される', async () => {
+  const settings = {
+    getExternalCalendarDisplay: jest.fn()
+      .mockRejectedValueOnce(new Error('一時的な読み込み失敗'))
+      .mockResolvedValue({ colorId: 'purple', visible: true }),
+    setExternalCalendarDisplay: jest.fn(),
+  };
+  const appleOnly = { ...connected, google: { kind: 'disconnected' } as const };
+  const { result } = await renderHook(() => useExternalCalendarMenu(appleOnly, settings));
+  await waitFor(() => expect(result.current.error).toBe('外部カレンダーの表示設定を読み込めませんでした'));
+  expect(result.current.calendars[0].isBusy).toBe(true);
+  expect(result.current.canShow('apple', 'apple')).toBe(false);
+  expect(result.current.retryLoad).toBeDefined();
+  await act(async () => { result.current.retryLoad?.(); });
+  await waitFor(() => expect(result.current.error).toBeNull());
+  expect(result.current.retryLoad).toBeUndefined();
+  expect(result.current.calendars[0]).toMatchObject({ colorId: 'purple', isBusy: false });
+  expect(result.current.canShow('apple', 'apple')).toBe(true);
+});

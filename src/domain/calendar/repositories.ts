@@ -63,7 +63,7 @@ export interface CalendarCollectionRepository extends CalendarRepository {
 }
 
 export type ExternalCalendarKey = Readonly<{ source: 'google' | 'apple'; calendarId: string }>;
-export type ExternalCalendarDisplayPreference = Readonly<{ colorId: EventColorId | null; visible: boolean }>;
+export type ExternalCalendarDisplayPreference = Readonly<{ colorId: EventColorId | null; visible: boolean; removed?: boolean }>;
 
 export interface ExternalCalendarDisplayRepository {
   getExternalCalendarDisplay(key: ExternalCalendarKey): Promise<ExternalCalendarDisplayPreference>;

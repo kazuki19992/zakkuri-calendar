@@ -101,6 +101,26 @@ describe('カレンダーのトップナビゲーション', () => {
     expect(add).toHaveBeenCalledWith('家庭');
   });
 
+  it('端末カレンダーを個別に外し、外した一覧から戻せる', async () => {
+    const remove = jest.fn();
+    const restore = jest.fn();
+    const view = await render(
+      <CalendarSideMenu visible calendarName="マイカレンダー" calendarColorId="blue"
+        isCalendarVisible isCalendarVisibilityUpdating={false} calendarVisibilityError={null}
+        reduceMotion onSetCalendarVisible={jest.fn().mockResolvedValue(true)}
+        calendars={[{ id: 'apple:work', name: '仕事', sourceLabel: 'iCloud',
+          colorId: 'purple', visible: true, setVisible: jest.fn(), setColor: jest.fn(), remove }]}
+        removedCalendars={[{ id: 'apple:home', name: '家庭', sourceLabel: 'iCloud', restore }]}
+        onOpenSettings={jest.fn()} onClose={jest.fn()} />,
+    );
+    await fireEvent.press(view.getByRole('button', { name: '仕事をサイドバーから外す' }));
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(view.queryByRole('button', { name: '家庭をサイドバーに戻す' })).toBeNull();
+    await fireEvent.press(view.getByRole('button', { name: 'サイドバーから外したカレンダー' }));
+    await fireEvent.press(view.getByRole('button', { name: '家庭をサイドバーに戻す' }));
+    expect(restore).toHaveBeenCalledTimes(1);
+  });
+
   it('iOSではカレンダー表示スイッチの描画サイズを行中央の配置に使う', async () => {
     const view = await render(
       <CalendarSideMenu visible calendarName="マイカレンダー" calendarColorId="blue"

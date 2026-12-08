@@ -208,11 +208,13 @@ export class SqliteSettingsRepository implements SettingsRepository, ExternalCal
     return {
       colorId: color.ok ? color.value : null,
       visible: 'visible' in value && typeof value.visible === 'boolean' ? value.visible : true,
+      ...(calendar.source === 'apple' && 'removed' in value && value.removed === true ? { removed: true } : {}),
     };
   }
 
   async setExternalCalendarDisplay(calendar: ExternalCalendarKey, value: ExternalCalendarDisplayPreference, updatedAt: string): Promise<void> {
-    if ((value.colorId !== null && !parseEventColorId(value.colorId).ok) || typeof value.visible !== 'boolean') {
+    if ((value.colorId !== null && !parseEventColorId(value.colorId).ok) || typeof value.visible !== 'boolean'
+      || (value.removed !== undefined && (calendar.source !== 'apple' || typeof value.removed !== 'boolean'))) {
       throw new Error('カレンダーの表示設定を確認してください');
     }
     await this.database.run(

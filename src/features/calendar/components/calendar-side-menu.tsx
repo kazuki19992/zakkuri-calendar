@@ -27,6 +27,15 @@ export type CalendarMenuEntry = Readonly<{
   isBusy?: boolean;
   setVisible(visible: boolean): void;
   setColor(colorId: EventColorId): void;
+  remove?(): void;
+}>;
+
+export type RemovedCalendarMenuEntry = Readonly<{
+  id: string;
+  name: string;
+  sourceLabel: string;
+  isBusy?: boolean;
+  restore(): void;
 }>;
 
 export function CalendarSideMenu({
@@ -40,6 +49,7 @@ export function CalendarSideMenu({
   onSetCalendarVisible,
   onOpenSettings,
   calendars = [],
+  removedCalendars = [],
   onCreateCalendar,
   onOpenExternalSettings,
   isAddingCalendar = false,
@@ -55,6 +65,7 @@ export function CalendarSideMenu({
   onSetCalendarVisible(visible: boolean): Promise<boolean>;
   onOpenSettings(): void;
   calendars?: readonly CalendarMenuEntry[];
+  removedCalendars?: readonly RemovedCalendarMenuEntry[];
   onCreateCalendar?(name: string): Promise<boolean>;
   onOpenExternalSettings?(): void;
   isAddingCalendar?: boolean;
@@ -66,6 +77,7 @@ export function CalendarSideMenu({
   const fallbackColor = calendarColorId === DEFAULT_EVENT_COLOR_ID ? null : parsePrimaryCalendarColorId(calendarColorId);
   const preset = getCalendarColorPreset(appearance?.colorId ?? fallbackColor ?? DEFAULT_CALENDAR_COLOR_ID);
   const [colorPickerOpen, setColorPickerOpen] = useState(false);
+  const [showRemoved, setShowRemoved] = useState(false);
   const [addStep, setAddStep] = useState<'choices' | 'local' | null>(null);
   const [name, setName] = useState('');
   const canSave = name.trim().length > 0 && !isAddingCalendar;
@@ -105,6 +117,7 @@ export function CalendarSideMenu({
       setColorPickerOpen(false);
       setColorTargetId(null);
       setAddStep(null);
+      setShowRemoved(false);
       setName('');
       onClose();
       afterClose?.();
@@ -191,8 +204,39 @@ export function CalendarSideMenu({
                     disabled={calendar.isBusy} onValueChange={calendar.setVisible}
                     trackColor={{ false: theme.calendarBorder, true: theme.calendarAccent }} />
                 )}
+                {calendar.remove ? (
+                  <Pressable accessibilityRole="button" accessibilityLabel={`${calendar.name}をサイドバーから外す`}
+                    disabled={calendar.isBusy} onPress={calendar.remove} style={styles.removeButton}>
+                    <SymbolView name={{ ios: 'minus.circle', android: 'remove_circle_outline', web: 'remove_circle_outline' }}
+                      size={20} tintColor={theme.danger} accessible={false} />
+                  </Pressable>
+                ) : null}
               </View>
             ))}
+            {removedCalendars.length > 0 ? (
+              <>
+                <Pressable accessibilityRole="button" accessibilityState={{ expanded: showRemoved }}
+                  onPress={() => setShowRemoved((expanded) => !expanded)} style={styles.row}>
+                  <Text style={[styles.label, { color: theme.textSecondary }]}>サイドバーから外したカレンダー</Text>
+                  <SymbolView name={showRemoved
+                    ? { ios: 'chevron.up', android: 'expand_less', web: 'expand_less' }
+                    : { ios: 'chevron.down', android: 'expand_more', web: 'expand_more' }}
+                    size={16} tintColor={theme.textSecondary} accessible={false} />
+                </Pressable>
+                {showRemoved ? removedCalendars.map((calendar) => (
+                  <Pressable key={calendar.id} accessibilityRole="button"
+                    accessibilityLabel={`${calendar.name}をサイドバーに戻す`}
+                    accessibilityHint={calendar.sourceLabel} disabled={calendar.isBusy}
+                    onPress={calendar.restore} style={styles.row}>
+                    <View style={styles.calendarName}>
+                      <Text style={[styles.additionalName, { color: theme.text }]} numberOfLines={1}>{calendar.name}</Text>
+                      <Text style={[styles.source, { color: theme.textSecondary }]} numberOfLines={1}>{calendar.sourceLabel}</Text>
+                    </View>
+                    <Text style={[styles.source, { color: theme.calendarAccentText }]}>戻す</Text>
+                  </Pressable>
+                )) : null}
+              </>
+            ) : null}
             {onCreateCalendar ? (
               <>
                 <Pressable accessibilityRole="button" accessibilityState={{ expanded: addStep !== null }}
@@ -304,6 +348,7 @@ const styles = StyleSheet.create({
   staticColorDot: { marginRight: Spacing.three },
   colorButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -Spacing.twelve },
   additionalName: { fontSize: Typography.row },
+  removeButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', marginRight: -Spacing.two },
   source: { fontSize: Typography.caption },
   addForm: { paddingHorizontal: Spacing.three },
   addAction: { minHeight: 44, justifyContent: 'center', paddingHorizontal: Spacing.two },

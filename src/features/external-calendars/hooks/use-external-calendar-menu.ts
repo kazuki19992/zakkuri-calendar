@@ -27,21 +27,23 @@ function defaultColor({ source, calendarId }: ExternalCalendarKey): EventColorId
 const defaultPreference: ExternalCalendarDisplayPreference = { visible: true, colorId: null };
 
 export function useExternalCalendarMenu(external: Pick<ExternalCalendarsContext,
-  'enabled' | 'membership' | 'google' | 'applePermission' | 'appleCalendars' | 'appleCalendarIds'>, settings: ExternalCalendarDisplayRepository) {
+  'enabled' | 'membership' | 'google' | 'applePermission' | 'appleCalendars' | 'appleCalendarIds'
+  | 'appleSelectionStatus' | 'busy' | 'toggleAppleCalendar' | 'error'>, settings: ExternalCalendarDisplayRepository) {
   const isConnected = useExternalCalendarVisibility(external);
-  const { google, appleCalendars } = external;
+  const { google, appleCalendars, busy, appleSelectionStatus, toggleAppleCalendar } = external;
+  const hasAppleAccess = external.enabled && external.membership === 'active' && external.applePermission === 'granted';
   const linked = useMemo(() => {
     const calendars: LinkedCalendar[] = [];
     if (google.kind === 'connected' && isConnected('google', google.calendarId)) {
       calendars.push({ source: 'google', calendarId: google.calendarId, name: google.label, sourceLabel: EXTERNAL_CALENDAR_LABELS.google });
     }
-    for (const { id, title, accountName } of appleCalendars) {
-      if (isConnected('apple', id)) {
+    if (hasAppleAccess) {
+      for (const { id, title, accountName } of appleCalendars) {
         calendars.push({ source: 'apple', calendarId: id, name: title, sourceLabel: accountName || EXTERNAL_CALENDAR_LABELS.apple });
       }
     }
     return calendars;
-  }, [google, appleCalendars, isConnected]);
+  }, [google, appleCalendars, hasAppleAccess, isConnected]);
   const [preferences, setPreferences] = useState<Record<string, ExternalCalendarDisplayPreference>>({});
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -63,14 +65,24 @@ export function useExternalCalendarMenu(external: Pick<ExternalCalendarsContext,
     const item = linked.find((calendar) => keyFor(calendar) === id);
     if (!item) return;
     const previous = preferences[id];
-    if (writing.current || previous === undefined || !isConnected(item.source, item.calendarId)) return;
+    const apple = item.source === 'apple';
+    if (writing.current || previous === undefined || (apple && (busy || appleSelectionStatus !== 'ready'))) return;
+    if ((change.removed !== undefined && !apple) || (previous.removed && change.removed !== false)) return;
     writing.current = true;
     setSaving(true);
     setError(null);
     const next = { ...previous, ...change };
     try {
-      await settings.setExternalCalendarDisplay(item, next, new Date().toISOString());
-      setPreferences((current) => ({ ...current, [id]: next }));
+      const appleVisibilityChange = apple && change.visible !== undefined;
+      // 端末カレンダーのオン・オフは設定画面と同じ選択を利用する。
+      // 以前のプレビューで非表示にした設定は、明示的にオンにした時点で引き継ぎを終える。
+      if (!appleVisibilityChange || (change.visible === true && previous.visible === false)) {
+        await settings.setExternalCalendarDisplay(item, next, new Date().toISOString());
+        setPreferences((current) => ({ ...current, [id]: next }));
+      }
+      if (appleVisibilityChange && isConnected('apple', item.calendarId) !== change.visible) {
+        await toggleAppleCalendar(item.calendarId);
+      }
     } catch {
       setError('外部カレンダーの表示設定を保存できませんでした');
     } finally {
@@ -79,9 +91,10 @@ export function useExternalCalendarMenu(external: Pick<ExternalCalendarsContext,
     }
   };
 
-  const canShow = useCallback((source: ExternalCalendarKey['source'], calendarId: string) =>
-    isConnected(source, calendarId) && preferences[keyFor({ source, calendarId })]?.visible === true,
-  [isConnected, preferences]);
+  const canShow = useCallback((source: ExternalCalendarKey['source'], calendarId: string) => {
+    const preference = preferences[keyFor({ source, calendarId })];
+    return isConnected(source, calendarId) && preference?.visible === true && preference.removed !== true;
+  }, [isConnected, preferences]);
   const getColor = useCallback((source: ExternalCalendarKey['source'], calendarId: string) => {
     const key = { source, calendarId };
     return preferences[keyFor(key)]?.colorId ?? defaultColor(key);
@@ -90,17 +103,27 @@ export function useExternalCalendarMenu(external: Pick<ExternalCalendarsContext,
   return {
     canShow,
     getColor,
-    error,
+    error: error ?? external.error,
+    setRemoved: (id: string, removed: boolean) => save(id, { removed }),
     setVisible: (id: string, visible: boolean) => save(id, { visible }),
     setColor: (id: string, colorId: EventColorId) => save(id, { colorId }),
-    calendars: linked.map((item) => {
+    removedCalendars: linked.flatMap((item) => {
+      const id = keyFor(item);
+      return preferences[id]?.removed === true
+        ? [{ id, name: item.name, sourceLabel: item.sourceLabel, isBusy: saving || busy || appleSelectionStatus !== 'ready' }]
+        : [];
+    }),
+    calendars: linked.flatMap((item) => {
       const id = keyFor(item);
       const preference = preferences[id] ?? defaultPreference;
-      return {
+      if (preference.removed) return [];
+      return [{
         id, name: item.name, sourceLabel: item.sourceLabel,
-        visible: preference.visible, colorId: getColor(item.source, item.calendarId),
-        isBusy: saving || preferences[id] === undefined,
-      };
+        visible: isConnected(item.source, item.calendarId) && preference.visible,
+        colorId: getColor(item.source, item.calendarId),
+        isBusy: saving || preferences[id] === undefined || (item.source === 'apple' && (busy || appleSelectionStatus !== 'ready')),
+        canRemove: item.source === 'apple',
+      }];
     }),
   };
 }

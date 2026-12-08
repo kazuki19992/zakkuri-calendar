@@ -59,10 +59,15 @@ export default function IndexRoute() {
           })),
           ...menu.calendars.map((calendar) => ({
             ...calendar,
+            remove: calendar.canRemove ? () => { void menu.setRemoved(calendar.id, true); } : undefined,
             setVisible: (visible: boolean) => { void menu.setVisible(calendar.id, visible); },
             setColor: (color: typeof calendar.colorId) => { void menu.setColor(calendar.id, color); },
           })),
         ]}
+        removedCalendars={menu.removedCalendars.map((calendar) => ({
+          ...calendar,
+          restore: () => { void menu.setRemoved(calendar.id, false); },
+        }))}
         calendarMenuError={localMenu.error ?? menu.error}
         onCreateCalendar={canAddCalendar ? localMenu.create : undefined}
         onOpenExternalSettings={canAddCalendar ? () => router.push('/settings/external-calendars') : undefined}

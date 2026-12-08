@@ -14,7 +14,7 @@ import { CalendarAddEventButton } from '../components/calendar-add-event-button'
 import { CalendarDatePicker } from '../components/calendar-date-picker';
 import { CALENDAR_TOP_BAR_HEIGHT, CalendarTopBar } from '../components/calendar-top-bar';
 import { CalendarViewControls } from '../components/calendar-view-controls';
-import { CalendarSideMenu, type CalendarMenuEntry } from '../components/calendar-side-menu';
+import { CalendarSideMenu, type CalendarMenuEntry, type RemovedCalendarMenuEntry } from '../components/calendar-side-menu';
 import { MonthGrid } from '../components/month-grid';
 import { TwoDayView } from '../components/two-day-view';
 import { useHorizontalSwipeTransition } from '../hooks/use-horizontal-swipe-transition';
@@ -33,7 +33,7 @@ const timelineEntering = new Keyframe({
   100: { opacity: 1, transform: [{ scale: 1 }] },
 }).duration(200);
 
-export function CalendarScreen({ state, onAddEvent, onEditEvent, onOpenExternalEvent, onCreateExactAt, onOpenSettings, renderDayPreview, savedEvent, calendars, calendarMenuError, onCreateCalendar, onOpenExternalSettings, isAddingCalendar }: Readonly<{
+export function CalendarScreen({ state, onAddEvent, onEditEvent, onOpenExternalEvent, onCreateExactAt, onOpenSettings, renderDayPreview, savedEvent, calendars, removedCalendars, calendarMenuError, onCreateCalendar, onOpenExternalSettings, isAddingCalendar }: Readonly<{
   state: CalendarViewState;
   savedEvent?: SavedCalendarEvent | null;
   onAddEvent(date: string): void;
@@ -42,6 +42,7 @@ export function CalendarScreen({ state, onAddEvent, onEditEvent, onOpenExternalE
   onCreateExactAt?(date: string, startTime: string): void;
   onOpenSettings?(): void;
   calendars?: readonly CalendarMenuEntry[];
+  removedCalendars?: readonly RemovedCalendarMenuEntry[];
   calendarMenuError?: string | null;
   onCreateCalendar?(name: string): Promise<boolean>;
   onOpenExternalSettings?(): void;
@@ -150,7 +151,7 @@ export function CalendarScreen({ state, onAddEvent, onEditEvent, onOpenExternalE
           isCalendarVisible={state.isCalendarVisible}
           isCalendarVisibilityUpdating={state.isCalendarVisibilityUpdating}
           calendarVisibilityError={state.calendarVisibilityError ?? calendarMenuError ?? null}
-          calendars={calendars} onCreateCalendar={onCreateCalendar}
+          calendars={calendars} removedCalendars={removedCalendars} onCreateCalendar={onCreateCalendar}
           onOpenExternalSettings={onOpenExternalSettings} isAddingCalendar={isAddingCalendar}
           reduceMotion={reduceMotion}
           onSetCalendarVisible={state.setCalendarVisible}

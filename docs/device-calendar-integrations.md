@@ -18,6 +18,8 @@
 
 ### 会員資格をエミュレートしたpreview
 
+ローカルビルドでは、`.env.local` に同じキーがあるとファイルの値が優先される。`EXPO_PUBLIC_ENABLE_HIROGARU_EMULATION` を設定済みの場合は、その値を `true` に変更するか、その行を削除してから次のコマンドを実行する。
+
 ```bash
 EXPO_PUBLIC_ENABLE_HIROGARU_EMULATION=true ./scripts/build-local.sh preview ios
 ```

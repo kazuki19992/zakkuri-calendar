@@ -1,4 +1,4 @@
-import { getEventColorText } from '@/constants/event-colors';
+import { getContrastRatio, getEventColorText } from '@/constants/event-colors';
 import { act, fireEvent, render as renderComponent, userEvent, waitFor, within } from '@testing-library/react-native';
 import { useImperativeHandle, type ComponentProps, type ComponentRef, type ReactElement } from 'react';
 import { Animated, PanResponder, PixelRatio, StyleSheet } from 'react-native';
@@ -886,6 +886,18 @@ describe('2日カレンダー表示コンポーネント', () => {
     expect(StyleSheet.flatten(view.getByText('14:30・30分').props.style)).toMatchObject({
       color: getEventColorText('tomato', 'light'),
     });
+  });
+
+  it('あさつゆの不透明な時刻予定はタイトルと時刻のコントラスト比を4.5以上にする', async () => {
+    const lightColorDay = { ...day1, timelineItems: [{ ...timelineItem, colorId: 'asatsuyu' as const }] };
+    const view = await renderTwoDayView({ strip: [prevBuffer, lightColorDay, day2, nextBuffer] });
+    const card = view.getByTestId('timeline-event.event-1.card');
+    const { backgroundColor } = StyleSheet.flatten(card.props.style);
+
+    for (const label of ['歯医者', '14:30・30分']) {
+      const { color } = StyleSheet.flatten(view.getByText(label).props.style);
+      expect(getContrastRatio(backgroundColor, color)).toBeGreaterThanOrEqual(4.5);
+    }
   });
 
   it('日をまたぐ時刻予定は前日と翌日へ続く辺の角丸を外す', async () => {

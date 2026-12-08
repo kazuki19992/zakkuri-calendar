@@ -2,7 +2,7 @@ import { render, userEvent } from '@testing-library/react-native';
 import { Platform, StyleSheet } from 'react-native';
 import type { ReactNode } from 'react';
 import type { ViewProps } from 'react-native';
-import { getEventColorText } from '@/constants/event-colors';
+import { getContrastRatio, getEventColorText } from '@/constants/event-colors';
 import { Colors, Radii } from '@/constants/theme';
 import type { MonthDayViewModel, MonthWeekViewModel } from '../../month-view-model';
 import { CalendarLoadState } from '../calendar-load-state';
@@ -140,6 +140,20 @@ describe('独自月カレンダー表示', () => {
     expect(blockStyle.borderTopLeftRadius ?? 0).toBe(0);
     expect(view.queryByTestId(`${blockId}.gradient`, { includeHiddenElements: true })).toBeNull();
     expect(StyleSheet.flatten(view.getByText('10:00 通院').props.style).color).toBe(getEventColorText('tomato', 'light'));
+  });
+
+  it('あさつゆの不透明な予定帯と文字のコントラスト比は4.5以上にする', async () => {
+    const days = createDays();
+    const weeks = createWeeks(days).map((week) => ({
+      ...week,
+      segments: week.segments.map((item) => ({ ...item, colorId: 'asatsuyu' as const })),
+    }));
+    const view = await render(<MonthGrid days={days} weekModels={weeks} onSelectDate={jest.fn()} onOpenDay={jest.fn()} />);
+    const block = view.getByTestId('month-calendar.event-block.series-1:recurrence:2026-09-21');
+    const { backgroundColor } = StyleSheet.flatten(block.props.style);
+    const { color } = StyleSheet.flatten(view.getByText('10:00 通院').props.style);
+
+    expect(getContrastRatio(backgroundColor, color)).toBeGreaterThanOrEqual(4.5);
   });
 
   it('今週中の予定は帯の右端に文字を置き、文字の下にもグラデーションを表示する', async () => {

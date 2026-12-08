@@ -16,7 +16,7 @@ beforeEach(() => {
 function settings(overrides: Partial<ReturnType<typeof useExternalCalendars>> = {}): ReturnType<typeof useExternalCalendars> {
   const action = () => jest.fn().mockResolvedValue(undefined);
   return {
-    enabled: true, googleAvailable: true, busy: false, membership: 'active',
+    enabled: true, googleAvailable: true, busy: false, membership: 'active', membershipEmulated: false,
     membershipStatus: 'ready', googleConnectionStatus: 'ready', appleSelectionStatus: 'ready',
     google: { kind: 'disconnected' }, lastGoogleSyncAt: null,
     applePermission: 'undetermined', appleCalendars: [], appleCalendarIds: [],
@@ -50,6 +50,13 @@ it('Google の接続設定がなくても端末のカレンダーを個別に選
   expect(screen.getByHintText('Gmail').props.value).toBe(true);
   await fireEvent(work, 'valueChange', true);
   expect(state.toggleAppleCalendar).toHaveBeenCalledWith('work');
+});
+
+it('テスト用の会員資格であることを表示し、購入復元の操作を出さない', async () => {
+  await render(<ExternalCalendarsSettingsScreen state={settings({ membershipEmulated: true })} />);
+  expect(screen.getByText('開発フラグ有効')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Google カレンダーを連携' })).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: '購入を復元' })).toBeNull();
 });
 
 it('会員資格がない場合は画面を開くだけで価格と期間を表示し、購入と復元を案内する', async () => {

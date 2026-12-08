@@ -47,6 +47,7 @@ export default function IndexRoute() {
     <View style={{ flex: 1 }}>
       <CalendarScreen
         state={state}
+        showDevelopmentFlag={external.membershipEmulated}
         savedEvent={revealedEvent}
         onAddEvent={(date) => router.push({ pathname: '/events/new', params: { date } })}
         onEditEvent={(id, occurrenceDate) => router.push({

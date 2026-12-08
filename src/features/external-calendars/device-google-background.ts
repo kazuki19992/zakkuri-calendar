@@ -1,10 +1,10 @@
 import * as BackgroundTask from 'expo-background-task';
 import * as TaskManager from 'expo-task-manager';
-import { appleDevice } from '@/data/external-calendars/apple-device';
 import { withBackgroundGoogleSyncRepository } from '@/data/sqlite/background-google-sync-repository';
-import { googleConfigured, membershipProductIds } from './device-calendar-config';
+import { googleConfigured } from './device-calendar-config';
 import { readDeviceGoogleToken } from './device-google-auth';
 import { synchronizeDeviceGoogle } from './device-google-sync';
+import { readHirogaruMembership } from './hirogaru-membership';
 
 const taskName = 'google-calendar-device-sync';
 
@@ -17,7 +17,7 @@ if (googleConfigured && !TaskManager.isTaskDefined(taskName)) {
     try {
       await withBackgroundGoogleSyncRepository(repository => synchronizeDeviceGoogle({
         repository, signal: controller.signal,
-        getMembership: () => appleDevice.getMembership(membershipProductIds),
+        getMembership: readHirogaruMembership,
         getAccessToken: readDeviceGoogleToken,
       }));
       return controller.signal.aborted ? BackgroundTask.BackgroundTaskResult.Failed : BackgroundTask.BackgroundTaskResult.Success;

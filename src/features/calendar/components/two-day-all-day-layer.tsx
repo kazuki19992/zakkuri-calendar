@@ -1,4 +1,4 @@
-import { calendarEventDisplayTitle, getCalendarEventAction, type CalendarEventActions } from '../calendar-event-actions';
+import { getCalendarEventAction, type CalendarEventActions } from '../calendar-event-actions';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { getEventColor } from '@/constants/event-colors';
@@ -62,7 +62,7 @@ export function TwoDayAllDayLayer({ layout, columnWidth, height, rowHeight, visi
         {highlighted ? <View pointerEvents="none" testID={`two-day-calendar.all-day-segment.${segment.id}.saved`}
           style={[styles.savedOutline, continuedEdges, { borderColor: theme.calendarAccent }]} /> : null}
         <View pointerEvents="none" style={[styles.label, { left: labelLeft }]}>
-          <Text numberOfLines={1} maxFontSizeMultiplier={1.5} style={[styles.title, item.kind !== 'holiday' && styles.eventTitle, textStyle]}>{calendarEventDisplayTitle(item, visibleDayCount === 7 && segment.spanDays === 1)}</Text>
+          <Text numberOfLines={1} maxFontSizeMultiplier={1.5} style={[styles.title, item.kind !== 'holiday' && styles.eventTitle, textStyle]}>{item.title}</Text>
           <Text numberOfLines={1} maxFontSizeMultiplier={1.5} style={[styles.time, textStyle]}>{item.temporalLabel}</Text>
         </View>
       </>;

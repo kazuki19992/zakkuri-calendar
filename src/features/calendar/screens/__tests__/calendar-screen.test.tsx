@@ -118,7 +118,7 @@ function createState(overrides: Partial<CalendarViewState> = {}): CalendarViewSt
     selectedAgendaItems: [], selectedHolidayName: null,
     holidaySupport: 'available', isPeriodLoading: false, navigationRevision: 0, isViewModeUpdating: false, periodError: null,
     viewModePersistenceError: null,
-    calendarName: 'マイカレンダー', calendarColorId: 'blue', isCalendarVisible: true,
+    calendarName: 'マイカレンダー', calendarColorId: 'blue', isCalendarVisible: true, otherCalendars: [],
     isCalendarVisibilityUpdating: false, calendarVisibilityError: null,
     ...callbacks, ...overrides,
   };

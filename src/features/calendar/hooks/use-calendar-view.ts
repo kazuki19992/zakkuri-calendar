@@ -1,4 +1,4 @@
-import { getVisibleOccurrences, loadCalendarSnapshot as loadSnapshot, type CalendarExternalEvents, type CalendarSnapshot, type ViewTarget } from '../calendar-snapshot';
+import { getVisibleOccurrences, loadCalendarSnapshot as loadSnapshot, type CalendarExternalEvents, type CalendarSnapshot, type CalendarSnapshotInput, type LocalCalendarDisplay, type ViewTarget } from '../calendar-snapshot';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import type { EventColorId } from '@/constants/event-colors';
@@ -20,7 +20,6 @@ import {
   toCalendarDate,
 } from '@/domain/calendar/month';
 import type {
-  CalendarRepository,
   EventRepository,
   SettingsRepository,
   TemporalDefinitionRepository,
@@ -44,7 +43,7 @@ import {
 export type CalendarViewStatus = 'loading' | 'ready' | 'error';
 
 export type UseCalendarViewInput = Readonly<{
-  calendars: CalendarRepository;
+  calendars: CalendarSnapshotInput['calendars'];
   events: EventRepository;
   settings: SettingsRepository;
   temporalDefinitions: TemporalDefinitionRepository;
@@ -84,6 +83,7 @@ export type CalendarViewState = Readonly<{
   calendarName: string;
   calendarColorId: EventColorId;
   isCalendarVisible: boolean;
+  otherCalendars: readonly LocalCalendarDisplay[];
   isCalendarVisibilityUpdating: boolean;
   calendarVisibilityError: string | null;
   selectMode(mode: CalendarViewMode, date?: string): Promise<boolean>;
@@ -93,7 +93,7 @@ export type CalendarViewState = Readonly<{
   showToday(): Promise<boolean>;
   showDate(date: string): Promise<boolean>;
   selectDate(date: string): Promise<boolean>;
-  setCalendarVisible(visible: boolean): Promise<boolean>;
+  setCalendarVisible(visible: boolean, calendarId?: string): Promise<boolean>;
   retry(): Promise<boolean>;
 }>;
 
@@ -114,6 +114,7 @@ const emptySnapshot: CalendarSnapshot = {
   calendarName: 'マイカレンダー',
   calendarColorId: 'blue',
   isCalendarVisible: true,
+  otherCalendars: [],
   occurrences: [],
   holidayCoverage: [],
   definitions: new Map(),
@@ -170,7 +171,7 @@ export function useCalendarView(input: UseCalendarViewInput): CalendarViewState 
   const modeSelectionVersionRef = useRef(0);
   const calendarVisibilityBusyRef = useRef(false);
   const calendarVisibilityVersionRef = useRef(0);
-  const latestCalendarVisibilityRef = useRef(emptySnapshot.isCalendarVisible);
+  const latestCalendarVisibility = useRef(new Map<string, boolean>());
   const mountedRef = useRef(true);
   useEffect(() => {
     inputRef.current = input;
@@ -201,10 +202,20 @@ export function useCalendarView(input: UseCalendarViewInput): CalendarViewState 
   const resolveCalendarVisibility = useCallback(
     (snapshot: CalendarSnapshot, requestedVersion: number): CalendarSnapshot => {
       if (requestedVersion === calendarVisibilityVersionRef.current) {
-        latestCalendarVisibilityRef.current = snapshot.isCalendarVisible;
+        latestCalendarVisibility.current = new Map([
+          [snapshot.calendarId, snapshot.isCalendarVisible],
+          ...snapshot.otherCalendars.map(({ id, visible }) => [id, visible] as const),
+        ]);
         return snapshot;
       }
-      return { ...snapshot, isCalendarVisible: latestCalendarVisibilityRef.current };
+      const requested = latestCalendarVisibility.current;
+      return {
+        ...snapshot,
+        isCalendarVisible: requested.get(snapshot.calendarId) ?? snapshot.isCalendarVisible,
+        otherCalendars: snapshot.otherCalendars.map((entry) => ({
+          ...entry, visible: requested.get(entry.id) ?? entry.visible,
+        })),
+      };
     },
     [],
   );
@@ -446,10 +457,14 @@ export function useCalendarView(input: UseCalendarViewInput): CalendarViewState 
     [transitionTo],
   );
 
-  const setCalendarVisible = useCallback(async (visible: boolean): Promise<boolean> => {
+  const setCalendarVisible = useCallback(async (visible: boolean, calendarId?: string): Promise<boolean> => {
     if (calendarVisibilityBusyRef.current) return false;
     const current = stateRef.current;
-    if (current.snapshot.isCalendarVisible === visible) return true;
+    const id = calendarId ?? current.snapshot.calendarId;
+    const primary = id === current.snapshot.calendarId;
+    const entry = current.snapshot.otherCalendars.find((item) => item.id === id);
+    if (!primary && entry === undefined) return false;
+    if ((primary ? current.snapshot.isCalendarVisible : entry?.visible) === visible) return true;
     calendarVisibilityBusyRef.current = true;
     setState((value) => ({
       ...value,
@@ -458,13 +473,16 @@ export function useCalendarView(input: UseCalendarViewInput): CalendarViewState 
     }));
     try {
       const now = (inputRef.current.now ?? getSystemTime)().toISOString();
-      await inputRef.current.settings.setCalendarVisible(current.snapshot.calendarId, visible, now);
+      await inputRef.current.settings.setCalendarVisible(id, visible, now);
       if (!mountedRef.current) return false;
-      latestCalendarVisibilityRef.current = visible;
+      latestCalendarVisibility.current.set(id, visible);
       calendarVisibilityVersionRef.current += 1;
       setState((value) => ({
         ...value,
-        snapshot: { ...value.snapshot, isCalendarVisible: visible },
+        snapshot: primary ? { ...value.snapshot, isCalendarVisible: visible } : {
+          ...value.snapshot,
+          otherCalendars: value.snapshot.otherCalendars.map((item) => item.id === id ? { ...item, visible } : item),
+        },
         calendarVisibilityError: null,
       }));
       return true;
@@ -484,8 +502,9 @@ export function useCalendarView(input: UseCalendarViewInput): CalendarViewState 
   }, []);
 
   const visibleOccurrences = useMemo(
-    () => getVisibleOccurrences(state.snapshot.occurrences, state.snapshot.isCalendarVisible, input.externalEvents?.canShow),
-    [state.snapshot.occurrences, state.snapshot.isCalendarVisible, input.externalEvents?.canShow],
+    () => getVisibleOccurrences(state.snapshot.occurrences, state.snapshot.isCalendarVisible,
+      input.externalEvents?.canShow, input.externalEvents?.getColor, state.snapshot.otherCalendars),
+    [state.snapshot.occurrences, state.snapshot.isCalendarVisible, input.externalEvents?.canShow, input.externalEvents?.getColor, state.snapshot.otherCalendars],
   );
   const twoDayDays = useMemo(
     () =>
@@ -591,6 +610,7 @@ export function useCalendarView(input: UseCalendarViewInput): CalendarViewState 
     calendarName: state.snapshot.calendarName,
     calendarColorId: state.snapshot.calendarColorId,
     isCalendarVisible: state.snapshot.isCalendarVisible,
+    otherCalendars: state.snapshot.otherCalendars,
     isCalendarVisibilityUpdating: state.isCalendarVisibilityUpdating,
     calendarVisibilityError: state.calendarVisibilityError,
     selectMode,

@@ -1,11 +1,12 @@
 import { differenceInCalendarDays, format } from 'date-fns';
+import type { EventColorId } from '@/domain/calendar/event-color';
 import type { ExactDuration } from '@/domain/calendar/event';
 import type { EventOccurrence } from '@/domain/calendar/event-occurrence';
 import { offsetCalendarDate, toCalendarDate } from '@/domain/calendar/month';
 import type { ExternalCalendarEvent } from '@/features/external-calendars/external-calendars-provider';
 import type { ExternalEventLocation } from './calendar-event-actions';
 
-type ExternalDisplayEvent = Readonly<{ title: string; colorId: 'gray' }> & (
+type ExternalDisplayEvent = Readonly<{ title: string; colorId: EventColorId }> & (
   | Readonly<{ temporalType: 'allDay' }>
   | Readonly<{ temporalType: 'exact'; startTime: string; duration: ExactDuration; elapsedMinutes: number }>
 );

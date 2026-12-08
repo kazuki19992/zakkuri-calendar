@@ -4,7 +4,8 @@ import { SqliteNotificationRepository } from './notification-repository';
 import type { GoogleSyncRepository } from '@/domain/google-sync/google-event';
 import type { NotificationRepository } from '@/domain/notifications/ports';
 import type {
-  CalendarRepository,
+  CalendarCollectionRepository,
+  ExternalCalendarDisplayRepository,
   EventRepository,
   SettingsRepository,
   TemporalDefinitionRepository,
@@ -18,11 +19,11 @@ import { SqliteTemporalDefinitionRepository } from './temporal-definition-reposi
 
 export type RepositoryContainer = Readonly<{
   notifications: NotificationRepository;
-  calendars: CalendarRepository;
+  calendars: CalendarCollectionRepository;
   temporalDefinitions: TemporalDefinitionRepository;
   events: EventRepository;
   googleSync: GoogleSyncRepository;
-  settings: SettingsRepository;
+  settings: SettingsRepository & ExternalCalendarDisplayRepository;
 }>;
 
 export function createRepositoryContainer(database: AppDatabase, holidayProvider:HolidayProvider=new JapaneseHolidayProvider()): RepositoryContainer {

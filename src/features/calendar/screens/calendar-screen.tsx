@@ -14,7 +14,7 @@ import { CalendarAddEventButton } from '../components/calendar-add-event-button'
 import { CalendarDatePicker } from '../components/calendar-date-picker';
 import { CALENDAR_TOP_BAR_HEIGHT, CalendarTopBar } from '../components/calendar-top-bar';
 import { CalendarViewControls } from '../components/calendar-view-controls';
-import { CalendarSideMenu } from '../components/calendar-side-menu';
+import { CalendarSideMenu, type CalendarMenuEntry, type RemovedCalendarMenuEntry } from '../components/calendar-side-menu';
 import { MonthGrid } from '../components/month-grid';
 import { TwoDayView } from '../components/two-day-view';
 import { useHorizontalSwipeTransition } from '../hooks/use-horizontal-swipe-transition';
@@ -33,7 +33,7 @@ const timelineEntering = new Keyframe({
   100: { opacity: 1, transform: [{ scale: 1 }] },
 }).duration(200);
 
-export function CalendarScreen({ state, onAddEvent, onEditEvent, onOpenExternalEvent, onCreateExactAt, onOpenSettings, renderDayPreview, savedEvent }: Readonly<{
+export function CalendarScreen({ state, onAddEvent, onEditEvent, onOpenExternalEvent, onCreateExactAt, onOpenSettings, renderDayPreview, savedEvent, calendars, removedCalendars, calendarMenuError, onRetryCalendarMenu, onCreateCalendar, onOpenExternalSettings, isAddingCalendar }: Readonly<{
   state: CalendarViewState;
   savedEvent?: SavedCalendarEvent | null;
   onAddEvent(date: string): void;
@@ -41,6 +41,13 @@ export function CalendarScreen({ state, onAddEvent, onEditEvent, onOpenExternalE
   onOpenExternalEvent?: CalendarEventActions['onOpenExternalEvent'];
   onCreateExactAt?(date: string, startTime: string): void;
   onOpenSettings?(): void;
+  calendars?: readonly CalendarMenuEntry[];
+  removedCalendars?: readonly RemovedCalendarMenuEntry[];
+  calendarMenuError?: string | null;
+  onRetryCalendarMenu?(): void;
+  onCreateCalendar?(name: string): Promise<boolean>;
+  onOpenExternalSettings?(): void;
+  isAddingCalendar?: boolean;
   renderDayPreview?(date: string): ReactNode;
 }>) {
   const theme = useTheme();
@@ -144,7 +151,10 @@ export function CalendarScreen({ state, onAddEvent, onEditEvent, onOpenExternalE
           calendarName={state.calendarName} calendarColorId={state.calendarColorId}
           isCalendarVisible={state.isCalendarVisible}
           isCalendarVisibilityUpdating={state.isCalendarVisibilityUpdating}
-          calendarVisibilityError={state.calendarVisibilityError}
+          calendarVisibilityError={state.calendarVisibilityError ?? calendarMenuError ?? null}
+          onRetryExternalCalendars={onRetryCalendarMenu}
+          calendars={calendars} removedCalendars={removedCalendars} onCreateCalendar={onCreateCalendar}
+          onOpenExternalSettings={onOpenExternalSettings} isAddingCalendar={isAddingCalendar}
           reduceMotion={reduceMotion}
           onSetCalendarVisible={state.setCalendarVisible}
           onOpenSettings={() => onOpenSettings?.()}

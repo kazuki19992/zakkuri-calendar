@@ -78,6 +78,32 @@ describe('実SQLiteによるMVP保存回帰', () => {
     expect(await reopened.calendars.getDefault()).toMatchObject({ colorId: 'teal' });
   });
 
+  it('追加の個人カレンダーと外部カレンダーの個別設定を再接続後に復元する', async () => {
+    await migrateDatabase(database, environment);
+    const repositories = createRepositoryContainer(database);
+    const work = await repositories.calendars.create({ id: 'personal-work', name: ' 仕事 ', colorId: 'purple', now });
+    await repositories.events.create(aggregate);
+    await repositories.events.create({ event: { ...event, id: 'work-event', title: '仕事の予定', calendarId: work.id }, reminders: [] });
+    const source = { source: 'google', calendarId: 'connected-google' } as const;
+    expect(await repositories.settings.getExternalCalendarDisplay(source)).toEqual({ colorId: null, visible: true });
+    await repositories.settings.setExternalCalendarDisplay(source, { colorId: 'orange', visible: false }, now);
+    const appleSource = { source: 'apple', calendarId: 'removed-apple' } as const;
+    await repositories.settings.setExternalCalendarDisplay(appleSource, { colorId: 'teal', visible: true, removed: true }, now);
+    await connection.close();
+    connection = await openNodeSqliteDatabase(join(directory, 'synthetic.db'));
+    const reopened = createRepositoryContainer(connection.database);
+    expect((await reopened.calendars.list()).map(({ name }) => name)).toEqual(['マイカレンダー', '仕事']);
+    expect(await reopened.temporalDefinitions.getById('personal-work:morning')).not.toBeNull();
+    expect(await reopened.events.getById(event.id)).toEqual(aggregate);
+    const { schedule } = await reopened.events.readTemporalSchedule(null, '2026-12-31', '2027-01-01');
+    expect(schedule.events.map(({ calendarId }) => calendarId).sort()).toEqual(['personal-default', 'personal-work']);
+    expect(await reopened.settings.getExternalCalendarDisplay(source)).toEqual({ colorId: 'orange', visible: false });
+    expect(await reopened.settings.getExternalCalendarDisplay({ ...source, source: 'apple' })).toEqual({ colorId: null, visible: true });
+    expect(await reopened.settings.getExternalCalendarDisplay(appleSource)).toEqual({ colorId: 'teal', visible: true, removed: true });
+    await reopened.settings.setExternalCalendarDisplay(appleSource, { colorId: 'teal', visible: true, removed: false }, now);
+    expect(await reopened.settings.getExternalCalendarDisplay(appleSource)).toEqual({ colorId: 'teal', visible: true });
+  });
+
   it('再接続後も予定・書式付きメモ・通知・表示設定を復元し編集と削除ができる', async () => {
     await migrateDatabase(database, environment);
     let repositories = createRepositoryContainer(database);

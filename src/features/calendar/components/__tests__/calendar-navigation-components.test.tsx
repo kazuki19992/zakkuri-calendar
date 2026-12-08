@@ -74,6 +74,53 @@ describe('カレンダーのトップナビゲーション', () => {
     expect(view.getByRole('button', { name: '設定を開く' })).toBeOnTheScreen();
   });
 
+  it('連携済みカレンダーを名前と色付きで表示し、追加メニューを開く', async () => {
+    const setVisible = jest.fn();
+    const setColor = jest.fn();
+    const add = jest.fn().mockResolvedValue(true);
+    const openExternal = jest.fn();
+    const view = await render(
+      <CalendarSideMenu visible calendarName="マイカレンダー" calendarColorId="blue"
+        isCalendarVisible isCalendarVisibilityUpdating={false} calendarVisibilityError={null}
+        reduceMotion onSetCalendarVisible={jest.fn().mockResolvedValue(true)}
+        calendars={[{ id: 'google:test', name: '仕事', sourceLabel: 'Google カレンダー',
+          colorId: 'purple', visible: true, setVisible, setColor }]}
+        onCreateCalendar={add} onOpenExternalSettings={openExternal} onOpenSettings={jest.fn()} onClose={jest.fn()} />,
+    );
+    expect(view.getByText('仕事')).toBeOnTheScreen();
+    expect(view.getByText('Google カレンダー')).toBeOnTheScreen();
+    expect(view.getByRole('button', { name: '仕事の色、紫' })).toBeOnTheScreen();
+    await fireEvent(view.getByTestId('calendar-side-menu.visibility-switch.google:test'), 'isOnChange',
+      { nativeEvent: { isOn: false } });
+    expect(setVisible).toHaveBeenCalledWith(false);
+    await fireEvent.press(view.getByRole('button', { name: 'カレンダーを追加' }));
+    expect(view.getByRole('button', { name: '外部カレンダーを連携' })).toBeOnTheScreen();
+    await fireEvent.press(view.getByRole('button', { name: 'ローカルカレンダー' }));
+    await fireEvent.changeText(view.getByLabelText('カレンダー名'), '家庭');
+    await fireEvent.press(view.getByRole('button', { name: '作成' }));
+    expect(add).toHaveBeenCalledWith('家庭');
+  });
+
+  it('端末カレンダーを個別に外し、外した一覧から戻せる', async () => {
+    const remove = jest.fn();
+    const restore = jest.fn();
+    const view = await render(
+      <CalendarSideMenu visible calendarName="マイカレンダー" calendarColorId="blue"
+        isCalendarVisible isCalendarVisibilityUpdating={false} calendarVisibilityError={null}
+        reduceMotion onSetCalendarVisible={jest.fn().mockResolvedValue(true)}
+        calendars={[{ id: 'apple:work', name: '仕事', sourceLabel: 'iCloud',
+          colorId: 'purple', visible: true, setVisible: jest.fn(), setColor: jest.fn(), remove }]}
+        removedCalendars={[{ id: 'apple:home', name: '家庭', sourceLabel: 'iCloud', restore }]}
+        onOpenSettings={jest.fn()} onClose={jest.fn()} />,
+    );
+    await fireEvent.press(view.getByRole('button', { name: '仕事をサイドバーから外す' }));
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(view.queryByRole('button', { name: '家庭をサイドバーに戻す' })).toBeNull();
+    await fireEvent.press(view.getByRole('button', { name: 'サイドバーから外したカレンダー' }));
+    await fireEvent.press(view.getByRole('button', { name: '家庭をサイドバーに戻す' }));
+    expect(restore).toHaveBeenCalledTimes(1);
+  });
+
   it('iOSではカレンダー表示スイッチの描画サイズを行中央の配置に使う', async () => {
     const view = await render(
       <CalendarSideMenu visible calendarName="マイカレンダー" calendarColorId="blue"

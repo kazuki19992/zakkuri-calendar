@@ -14,6 +14,7 @@ import { useNewEventDuration } from './use-new-event-duration';
 import * as Crypto from 'expo-crypto';
 import { openBrowserAsync } from 'expo-web-browser';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Calendar } from '@/domain/calendar/calendar';
 import type { EventColorId } from '@/domain/calendar/event-color';
 import {
   areEventNotesEqual,
@@ -45,6 +46,7 @@ import {
 import { offsetCalendarDate } from '@/domain/calendar/month';
 import type { RecurrenceRuleV1 } from '@/domain/calendar/recurrence';
 import type {
+  CalendarCollectionRepository,
   CalendarRepository,
   EventRepository,
   OccurrenceEditData,
@@ -103,6 +105,9 @@ export type EventEditorState = Readonly<{
   setExactDurationType(value: ExactDuration['type']): void;
   definitions: readonly TemporalDefinition[];
   selectedDefinitionId: string | null;
+  calendarId?: string | null;
+  calendarOptions?: readonly Calendar[];
+  selectCalendar?(id: string): Promise<void>;
   calendarName: string;
   calendarColorId: EventColorId;
   colorId: EventColorId | null;
@@ -163,7 +168,7 @@ export type EventEditorState = Readonly<{
 }>;
 
 type UseEventEditorInput = Readonly<{
-  calendars: CalendarRepository;
+  calendars: CalendarRepository & Partial<Pick<CalendarCollectionRepository, 'list'>>;
   events: EventRepository;
   settings: SettingsRepository;
   temporalDefinitions: TemporalDefinitionRepository;
@@ -222,6 +227,8 @@ export function useEventEditor({
   const [pendingAggregate, setPendingAggregate] = useState<EventAggregate | null>(null);
   const [scopeRequest, setScopeRequest] = useState<ScopeRequest | null>(null);
   const [calendarId, setCalendarId] = useState<string | null>(null);
+  const [calendarOptions, setCalendarOptions] = useState<readonly Calendar[]>([]);
+  const [isSelectingCalendar, setIsSelectingCalendar] = useState(false);
   const [calendarName, setCalendarName] = useState('');
   const [calendarColorId, setCalendarColorId] = useState<EventColorId>('blue');
   const [title, setTitleValue] = useState('');
@@ -312,7 +319,7 @@ export function useEventEditor({
     let active = true;
     const load = async (): Promise<void> => {
       try {
-        const [calendar, loadedValue, deadlineWeekday, loadedHolidayPreferences] = await Promise.all([
+        const [calendar, loadedValue, deadlineWeekday, loadedHolidayPreferences, choices] = await Promise.all([
           calendars.getDefault(),
           eventId === undefined
             ? Promise.resolve(null)
@@ -324,6 +331,7 @@ export function useEventEditor({
               }),
           settings.getThisWeekDeadlineWeekday(),
           settings.getHolidayPreferences(),
+          calendars.list?.(),
         ]);
         if (!active) return;
         const loadedOccurrenceData = occurrenceDate === undefined
@@ -353,9 +361,11 @@ export function useEventEditor({
         }
         if (!active) return;
 
+        const targetCalendar = choices?.find(({ id }) => id === targetCalendarId) ?? calendar;
+        setCalendarOptions(choices ?? [calendar]);
         setCalendarId(targetCalendarId);
-        setCalendarName(calendar.name);
-        setCalendarColorId(calendar.colorId);
+        setCalendarName(targetCalendar.name);
+        setCalendarColorId(targetCalendar.colorId);
         setDefinitions(loadedDefinitions);
         setRelativeReference(null);setDeadlinePolicyUpdated(false);setRelativeSelectionNotice(null);
         setThisWeekDeadlineWeekday(deadlineWeekday);
@@ -834,7 +844,7 @@ export function useEventEditor({
       : recurrenceDraft.endType === 'count' ? recurrenceDraft.countText : null,
   ] : recurrenceDraft.preset;
   const draftKey = JSON.stringify([
-    title, location, colorId, temporalType, startDate, recurrenceKey,
+    title, calendarId, location, colorId, temporalType, startDate, recurrenceKey,
     reminders.map(({ timing, minutesBefore }) => timing ?? minutesBefore),
     temporalType === 'fuzzy'
       ? [selectedDefinitionId, relativeReference, deadlinePolicyUpdated]
@@ -844,6 +854,36 @@ export function useEventEditor({
   // 自動適用される初期値を編集と区別し、最初の入力前の値に戻した場合も確認を出さない。
   const markDraftEdit = () => {
     draftBaselineRef.current ??= draftKey;
+  };
+
+  const selectCalendar = async (id: string) => {
+    if (eventId !== undefined || operationRef.current || id === calendarId || status !== 'ready') return;
+    const target = calendarOptions.find((calendar) => calendar.id === id);
+    if (target === undefined) return;
+    operationRef.current = true;
+    setIsSelectingCalendar(true);
+    clearErrors();
+    try {
+      const nextDefinitions = await temporalDefinitions.listEnabled(id);
+      if (!mountedRef.current) return;
+      const matching = nextDefinitions.find(({ key }) => key === selectedDefinition?.key);
+      if (temporalType === 'fuzzy' && selectedDefinition !== null && matching === undefined) {
+        setSaveError('移動先に同じ時間表現がありません。時間表現を選び直してください。');
+        return;
+      }
+      markDraftEdit();
+      setCalendarId(id);
+      setCalendarName(target.name);
+      setCalendarColorId(target.colorId);
+      setDefinitions(nextDefinitions);
+      setSelectedDefinitionId(matching?.id ?? nextDefinitions.find(({ granularity }) => granularity === 'day')?.id
+        ?? nextDefinitions[0]?.id ?? null);
+    } catch {
+      if (mountedRef.current) setSaveError('カレンダーの時間表現を読み込めませんでした。');
+    } finally {
+      operationRef.current = false;
+      if (mountedRef.current) setIsSelectingCalendar(false);
+    }
   };
 
   const confirmLeave = useCallback(async (): Promise<boolean> => {
@@ -1057,13 +1097,16 @@ export function useEventEditor({
     setExactDurationType: (...args) => { markDraftEdit(); setExactDurationType(...args); },
     definitions,
     selectedDefinitionId,
+    calendarId,
+    calendarOptions,
+    selectCalendar,
     calendarName,
     calendarColorId,
     colorId,
     location,
     noteDocument,
     noteSession,
-    isBusy:isSaving||isDeleting||isCheckingLeave||noteSnapshot.pending,
+    isBusy:isSaving||isDeleting||isCheckingLeave||isSelectingCalendar||noteSnapshot.pending,
     confirmLeave,
     canLeave:()=>completedRef.current,
     noteSummary: projectEventNoteToPlainText(noteDocument) ?? '',

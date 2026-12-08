@@ -43,7 +43,11 @@ it('複製したDBからGoogleの予定・カーソル・外部カレンダー�
   expect(vacuum).toBeGreaterThanOrEqual(cleanup);
   expect(destination.runAsync).toHaveBeenCalledWith(
     expect.stringContaining('DELETE FROM app_settings'),
-    { $googleConnection: 'google_calendar_connection', $appleCalendarIds: 'apple_calendar_ids' },
+    {
+      $googleConnection: 'google_calendar_connection',
+      $appleCalendarIds: 'apple_calendar_ids',
+      $externalCalendarDisplay: 'external_calendar_display:*',
+    },
   );
   const settingsCleanupOrder = jest.mocked(destination.runAsync).mock.invocationCallOrder[0];
   expect(settingsCleanupOrder).toBeLessThan(execAsync.mock.invocationCallOrder[vacuum]);

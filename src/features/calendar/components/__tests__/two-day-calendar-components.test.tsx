@@ -928,7 +928,8 @@ it('端末にある日跨ぎ予定をタップすると、開始日の閲覧専�
     panHandlers={defaultPanHandlers} onCarouselLayout={jest.fn()}
     onEditEvent={onEditEvent} onOpenExternalEvent={onOpenExternalEvent} />);
   await fireEvent.press(view.getByRole('button', { name: '24時間' }));
-  expect(view.getByText('端末 · 夜行便')).toBeOnTheScreen();
+  expect(view.getByText('夜行便')).toBeOnTheScreen();
+  expect(view.queryByText('端末 · 夜行便')).toBeNull();
   await fireEvent.press(view.getByRole('button', { name: placed.accessibilityLabel }));
   expect(onOpenExternalEvent).toHaveBeenCalledWith('event-1', placed.externalEvent);
   expect(onEditEvent).not.toHaveBeenCalled();

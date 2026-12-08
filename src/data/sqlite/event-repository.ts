@@ -294,20 +294,20 @@ export class SqliteEventRepository implements EventRepository {
     return rows.map(mapEventRow);
   }
 
-  async readTemporalSchedule(calendarId: string, from: string, through: string): Promise<CalendarTemporalSchedule> {
+  async readTemporalSchedule(calendarId: string | null, from: string, through: string): Promise<CalendarTemporalSchedule> {
     let result!: CalendarTemporalSchedule;
     await this.database.exclusiveTransaction(async tx => {
       const schedule = await new SqliteEventRepository(tx,this.holidayProvider).listSchedule(calendarId, from, through);
-      const rows = await tx.all<TemporalDefinitionRow>('SELECT * FROM temporal_definitions WHERE calendar_id=$calendarId', {$calendarId:calendarId});
+      const rows = await tx.all<TemporalDefinitionRow>('SELECT * FROM temporal_definitions WHERE ($calendarId IS NULL OR calendar_id = $calendarId)', {$calendarId:calendarId});
       result = { schedule, definitions: rows.map(mapTemporalDefinitionRow), undeterminedFadeMinutes: await new SqliteSettingsRepository(tx).getUndeterminedFadeMinutes() };
     });
     return result;
   }
 
-  async listSchedule(calendarId: string, from: string, through: string) {
+  async listSchedule(calendarId: string | null, from: string, through: string) {
     const eventRows = await this.database.all<EventRow>(
       `SELECT events.* FROM events
-       WHERE events.calendar_id = $calendarId
+       WHERE ($calendarId IS NULL OR events.calendar_id = $calendarId)
          AND NOT EXISTS (
            SELECT 1 FROM recurrence_exceptions
            WHERE replacement_event_id = events.id
@@ -330,7 +330,7 @@ export class SqliteEventRepository implements EventRepository {
     const exceptionRows = await this.database.all<RecurrenceExceptionRow>(
       `SELECT recurrence_exceptions.* FROM recurrence_exceptions
        JOIN events AS series ON series.id = recurrence_exceptions.series_event_id
-       WHERE series.calendar_id = $calendarId
+       WHERE ($calendarId IS NULL OR series.calendar_id = $calendarId)
        ORDER BY series_event_id, original_occurrence_date`,
       { $calendarId: calendarId },
     );
@@ -339,7 +339,7 @@ export class SqliteEventRepository implements EventRepository {
        JOIN recurrence_exceptions
          ON recurrence_exceptions.replacement_event_id = replacement.id
        JOIN events AS series ON series.id = recurrence_exceptions.series_event_id
-       WHERE series.calendar_id = $calendarId
+       WHERE ($calendarId IS NULL OR series.calendar_id = $calendarId)
        ORDER BY replacement.anchor_date, replacement.created_at, replacement.id`,
       { $calendarId: calendarId },
     );

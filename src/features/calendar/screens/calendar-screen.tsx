@@ -33,10 +33,9 @@ const timelineEntering = new Keyframe({
   100: { opacity: 1, transform: [{ scale: 1 }] },
 }).duration(200);
 
-export function CalendarScreen({ state, onAddEvent, onEditEvent, onOpenExternalEvent, onCreateExactAt, onOpenSettings, renderDayPreview, savedEvent, showDevelopmentFlag = false }: Readonly<{
+export function CalendarScreen({ state, onAddEvent, onEditEvent, onOpenExternalEvent, onCreateExactAt, onOpenSettings, renderDayPreview, savedEvent }: Readonly<{
   state: CalendarViewState;
   savedEvent?: SavedCalendarEvent | null;
-  showDevelopmentFlag?: boolean;
   onAddEvent(date: string): void;
   onEditEvent?(id: string, originalOccurrenceDate?: string): void;
   onOpenExternalEvent?: CalendarEventActions['onOpenExternalEvent'];
@@ -112,11 +111,6 @@ export function CalendarScreen({ state, onAddEvent, onEditEvent, onOpenExternalE
         paddingLeft: insets.left,
         paddingRight: insets.right,
       }]}>
-        {showDevelopmentFlag ? (
-          <Text style={[styles.developmentFlag, { color: theme.text, backgroundColor: theme.backgroundElement }]}>
-            開発フラグ有効
-          </Text>
-        ) : null}
         <CalendarTopBar model={topBarModel} isLoading={state.isPeriodLoading || isMoving} reduceMotion={reduceMotion}
           onOpenMenu={() => setViewMenuVisible(true)} onToggleDatePicker={toggleDatePicker}
           onToday={() => {
@@ -211,7 +205,6 @@ export function CalendarScreen({ state, onAddEvent, onEditEvent, onOpenExternalE
 }
 
 const styles = StyleSheet.create({
-  developmentFlag: { textAlign: 'center', paddingVertical: Spacing.one, fontSize: Typography.caption, fontWeight: '600' },
   root: { flex: 1 },
   fill: { flex: 1 },
   modeViewport: { flex: 1, overflow: 'hidden' },

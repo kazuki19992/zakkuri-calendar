@@ -126,14 +126,6 @@ function createState(overrides: Partial<CalendarViewState> = {}): CalendarViewSt
 
 describe('カレンダー画面', () => {
   beforeEach(() => jest.clearAllMocks());
-  it('開発フラグが有効なときだけカレンダー上部に表示する', async () => {
-    const state = createState();
-    const view = await renderWithSafeArea(<CalendarScreen state={state} onAddEvent={jest.fn()} />);
-    expect(screen.queryByText('開発フラグ有効')).toBeNull();
-    const enabledProps = { state, onAddEvent: jest.fn(), showDevelopmentFlag: true };
-    await view.rerender(<SafeAreaProvider initialMetrics={safeAreaMetrics}><CalendarScreen {...enabledProps} /></SafeAreaProvider>);
-    expect(within(screen.getByTestId('calendar.screen')).getByText('開発フラグ有効')).toBeOnTheScreen();
-  });
   it('表示設定の再描画ではカルーセルのナビゲーショントークンを変えない', async () => {
     const state = createState();
     const view = await renderWithSafeArea(<CalendarScreen state={state} onAddEvent={jest.fn()} />);

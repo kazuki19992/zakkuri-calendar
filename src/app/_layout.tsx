@@ -1,3 +1,5 @@
+import { DevelopmentFlagWarning } from '@/features/external-calendars/components/development-flag-warning';
+import { hirogaruEmulationEnabled } from '@/features/external-calendars/device-calendar-config';
 import { CalendarAppearanceProvider } from '@/features/calendar/calendar-appearance-provider';
 import { ROUGH_TIME_SETTINGS_TITLE } from '@/features/settings/temporal-preferences-model';
 import { ExternalCalendarsProvider } from '@/features/external-calendars/external-calendars-provider';
@@ -70,6 +72,7 @@ export default function RootLayout() {
         <AppDatabaseProvider>
           <AppAppearance />
         </AppDatabaseProvider>
+        {hirogaruEmulationEnabled ? <DevelopmentFlagWarning /> : null}
       </ThemeProvider>
     </GestureHandlerRootView>
   );

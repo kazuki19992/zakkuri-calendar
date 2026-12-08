@@ -122,15 +122,13 @@ export function ExternalCalendarsSettingsScreen({ state }: Readonly<{ state: Set
         <Text accessibilityRole="alert" style={[settingsListStyles.note, { color: theme.danger }]}>{error}</Text>
       ) : null}
       {busy ? <ActivityIndicator accessibilityLabel="処理中" color={theme.calendarAccent} /> : null}
-      <SettingsGroup title="ひろがる" footer={membershipEmulated ? undefined : membership === 'active' ? '会員資格を確認済みです。'
-        : membership === 'unknown' ? '会員資格を確認できていません。' : '外部カレンダーを表示するには「ひろがる」への加入が必要です。'}>
-        {membershipEmulated ? (
-          <Text style={[settingsListStyles.note, { color: theme.textSecondary }]}>開発フラグ有効</Text>
-        ) : <>
+      {membershipEmulated ? null : (
+        <SettingsGroup title="ひろがる" footer={membership === 'active' ? '会員資格を確認済みです。'
+          : membership === 'unknown' ? '会員資格を確認できていません。' : '外部カレンダーを表示するには「ひろがる」への加入が必要です。'}>
           {membership !== 'active' ? <MembershipPlanRows busy={busy} purchase={state.purchase} /> : null}
           <SettingsRow title="購入を復元" showChevron={false} disabled={busy} onPress={() => { void state.restore(); }} />
-        </>}
-      </SettingsGroup>
+        </SettingsGroup>
+      )}
       {membership === 'active' ? <>
         <GoogleSettings state={state} />
         <AppleCalendarSettings state={state} />

@@ -52,9 +52,9 @@ it('Google の接続設定がなくても端末のカレンダーを個別に選
   expect(state.toggleAppleCalendar).toHaveBeenCalledWith('work');
 });
 
-it('テスト用の会員資格であることを表示し、購入復元の操作を出さない', async () => {
+it('テスト用の会員資格では連携操作を表示し、空のひろがるグループや購入復元の操作を出さない', async () => {
   await render(<ExternalCalendarsSettingsScreen state={settings({ membershipEmulated: true })} />);
-  expect(screen.getByText('開発フラグ有効')).toBeOnTheScreen();
+  expect(screen.queryByText('ひろがる')).toBeNull();
   expect(screen.getByRole('button', { name: 'Google カレンダーを連携' })).toBeOnTheScreen();
   expect(screen.queryByRole('button', { name: '購入を復元' })).toBeNull();
 });

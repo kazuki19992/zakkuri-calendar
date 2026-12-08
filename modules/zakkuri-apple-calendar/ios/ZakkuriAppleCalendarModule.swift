@@ -15,6 +15,12 @@ public final class ZakkuriAppleCalendarModule: Module, @unchecked Sendable {
     Name("ZakkuriAppleCalendar")
     Events("onCalendarChange", "onMembershipChange")
 
+    View(DevelopmentFlagWarningView.self) {
+      Prop("appearance") { (view, appearance: DevelopmentFlagWarningAppearance) in
+        view.setAppearance(appearance)
+      }
+    }
+
     OnCreate { [self] in
       transactionUpdates = Task { [weak self] in
         for await update in Transaction.updates {

@@ -2,6 +2,9 @@ import { render, screen } from '@testing-library/react-native';
 import { Platform, StyleSheet } from 'react-native';
 import { preventAutoHideAsync } from 'expo-splash-screen';
 
+import { Colors } from '@/constants/theme';
+import { getContrastRatio } from '@/constants/event-colors';
+
 import RootLayout from '../_layout';
 import * as rootLayout from '../_layout';
 import { renderRouter, testRouter } from 'expo-router/testing-library';
@@ -18,6 +21,17 @@ jest.mock('@/features/external-calendars/external-calendars-provider', () => {
     React.createElement(View, { testID: 'external-calendars-provider' }, children) };
 });
 jest.mock('@/global.css', () => ({}));
+jest.mock('@/features/external-calendars/device-calendar-config', () => ({ hirogaruEmulationEnabled: false }));
+jest.mock('expo', () => ({
+  ...jest.requireActual('expo'),
+  requireNativeView: jest.fn(() => {
+    const React = jest.requireActual<typeof import('react')>('react');
+    const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+    return function NativeWarning(props: React.ComponentProps<typeof View>) {
+      return React.createElement(View, props);
+    };
+  }),
+}));
 
 jest.mock('react-native-gesture-handler', () => {
   const React = jest.requireActual<typeof import('react')>('react');
@@ -78,6 +92,33 @@ jest.mock('@/features/calendar/calendar-refresh-context', () => {
 });
 
 describe('ルートレイアウト', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('開発フラグが無効なら警告バッジを表示しない', async () => {
+    await render(<RootLayout />);
+
+    expect(screen.queryByTestId('development-flag-warning')).toBeNull();
+  });
+
+  it('開発フラグが有効なら全画面共通の赤い警告バッジを表示する', async () => {
+    const config = jest.requireMock<typeof import('@/features/external-calendars/device-calendar-config')>(
+      '@/features/external-calendars/device-calendar-config',
+    );
+    jest.replaceProperty(config, 'hirogaruEmulationEnabled', true);
+    await render(<RootLayout />);
+
+    const overlay = screen.getByTestId('development-flag-warning');
+    const themeProvider = screen.getByTestId('theme-provider');
+    expect(overlay.parent).toBe(themeProvider);
+    expect(themeProvider.children.at(-1)).toBe(overlay);
+    expect(overlay).toHaveProp('appearance', expect.objectContaining({
+      text: '開発フラグ有効',
+      fillColor: expect.stringMatching(new RegExp(`^(${Colors.light.danger}|${Colors.dark.danger})$`)),
+    }));
+    const { textColor, fillColor } = overlay.props.appearance;
+    expect(getContrastRatio(textColor, fillColor)).toBeGreaterThanOrEqual(4.5);
+  });
+
   it.each(['/events/new', '/events/event-1', '/events/external/event-1'])('直接起動した%sにもカレンダーへの戻り先を保持する', async (path) => {
     const { Stack: RouterStack } = jest.requireActual<typeof import('expo-router')>('expo-router');
     const view = await renderRouter({

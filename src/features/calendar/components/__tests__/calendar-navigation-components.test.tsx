@@ -89,7 +89,12 @@ describe('カレンダーのトップナビゲーション', () => {
     );
     expect(view.getByText('仕事')).toBeOnTheScreen();
     expect(view.getByText('Google カレンダー')).toBeOnTheScreen();
-    expect(view.getByRole('button', { name: '仕事の色、紫' })).toBeOnTheScreen();
+    await fireEvent.press(view.getByRole('button', { name: '仕事の色、たそがれ' }));
+    expect(view.getByRole('button', { name: 'たそがれ、選択中' })).toBeSelected();
+    expect(view.getAllByRole('button').filter((button) => typeof button.props.accessibilityState?.selected === 'boolean')
+      .map((button) => button.props.accessibilityLabel).slice(0, 4)).toEqual(['まっちゃ', 'わかば', 'ひまわり', 'みかん']);
+    await fireEvent.press(view.getByRole('button', { name: 'ゆうやけ' }));
+    await waitFor(() => expect(setColor).toHaveBeenCalledWith('yuuyake'));
     await fireEvent(view.getByTestId('calendar-side-menu.visibility-switch.google:test'), 'isOnChange',
       { nativeEvent: { isOn: false } });
     expect(setVisible).toHaveBeenCalledWith(false);
@@ -218,6 +223,23 @@ describe('カレンダーのトップナビゲーション', () => {
     expect(getByRole('alert')).toHaveTextContent('カレンダー表示設定を保存できませんでした');
   });
 
+  it('一覧のドラッグをパネルや背景の閉じる操作が取得しない', async () => {
+    const view = await render(
+      <CalendarSideMenu
+        visible calendarName="マイカレンダー" calendarColorId="blue"
+        isCalendarVisible isCalendarVisibilityUpdating={false} calendarVisibilityError={null}
+        reduceMotion
+        onSetCalendarVisible={jest.fn().mockResolvedValue(true)}
+        onOpenSettings={jest.fn()} onClose={jest.fn()}
+      />,
+    );
+
+    const panel = view.getByTestId('calendar-side-menu.panel');
+    const backdrop = view.getByTestId('calendar-side-menu.backdrop', { includeHiddenElements: true });
+    expect(panel).not.toHaveProp('onStartShouldSetResponder');
+    expect(panel.parent).toBe(backdrop.parent);
+  });
+
   it('背景、OS戻る、設定選択から閉じられる', async () => {
     const user = userEvent.setup();
     const onClose = jest.fn();
@@ -232,9 +254,10 @@ describe('カレンダーのトップナビゲーション', () => {
       />,
     );
 
-    fireEvent.press(view.getByTestId('calendar-side-menu.backdrop'));
+    const backdrop = view.getByTestId('calendar-side-menu.backdrop', { includeHiddenElements: true });
+    await fireEvent.press(backdrop);
     expect(onClose).toHaveBeenCalledTimes(1);
-    view.getByTestId('calendar-side-menu.backdrop').parent?.props.onRequestClose();
+    await fireEvent(backdrop, 'requestClose');
     expect(onClose).toHaveBeenCalledTimes(2);
     await user.press(view.getByRole('button', { name: '設定を開く' }));
     expect(onOpenSettings).toHaveBeenCalledTimes(1);

@@ -1,3 +1,4 @@
+import { getEventColorText } from '@/constants/event-colors';
 import { act, fireEvent, render as renderComponent, userEvent, waitFor, within } from '@testing-library/react-native';
 import { useImperativeHandle, type ComponentProps, type ComponentRef, type ReactElement } from 'react';
 import { Animated, PanResponder, PixelRatio, StyleSheet } from 'react-native';
@@ -461,7 +462,7 @@ describe('2日カレンダー表示コンポーネント', () => {
       includeHiddenElements: true,
     })).toBeNull();
     const allDayStyle = StyleSheet.flatten(view.getByRole('button', { name: '休暇、終日' }).props.style);
-    expect(allDayStyle).toMatchObject({ backgroundColor: '#185ABC', borderRadius: 8 });
+    expect(allDayStyle).toMatchObject({ backgroundColor: '#1060a0', borderRadius: 8 });
     expect(view.queryByTestId('two-day-calendar.all-day-segment.all-day-event.gradient', {
       includeHiddenElements: true,
     })).toBeNull();
@@ -806,13 +807,13 @@ describe('2日カレンダー表示コンポーネント', () => {
       includeHiddenElements: true,
     });
     expect(gradient.props.locations).toEqual([0, 1]);
-    expect(gradient.props.colors).toEqual(['#185ABC00', '#185ABC20']);
+    expect(gradient.props.colors).toEqual(['#1060a000', '#1060a020']);
   });
 
   it('不透明な時刻予定を指定色の単色で塗る', async () => {
     const view = await renderTwoDayView();
     const cardStyle = StyleSheet.flatten(view.getByTestId('timeline-event.event-1.card').props.style);
-    expect(cardStyle.backgroundColor).toBe('#B3261E');
+    expect(cardStyle.backgroundColor).toBe('#b02020');
     expect(view.queryByTestId('timeline-event.event-1.gradient', { includeHiddenElements: true })).toBeNull();
     expect(StyleSheet.flatten(view.getByText('歯医者').props.style).backgroundColor ?? 'transparent').toBe('transparent');
   });
@@ -871,7 +872,7 @@ describe('2日カレンダー表示コンポーネント', () => {
     expect(StyleSheet.flatten(card.props.style).borderWidth).toBeFalsy();
   });
 
-  it('予定を小さい角丸と背景色の本文色で表示する', async () => {
+  it('予定を小さい角丸とプリセットの文字色で表示する', async () => {
     const view = await renderTwoDayView();
 
     expect(StyleSheet.flatten(view.getByTestId('timeline-event.event-1.card').props.style)).toMatchObject({
@@ -880,10 +881,10 @@ describe('2日カレンダー表示コンポーネント', () => {
     });
     expect(StyleSheet.flatten(view.getByText('歯医者').props.style)).toMatchObject({
       fontWeight: '700',
-      color: Colors.light.background,
+      color: getEventColorText('tomato', 'light'),
     });
     expect(StyleSheet.flatten(view.getByText('14:30・30分').props.style)).toMatchObject({
-      color: Colors.light.background,
+      color: getEventColorText('tomato', 'light'),
     });
   });
 

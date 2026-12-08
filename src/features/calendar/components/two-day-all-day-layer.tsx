@@ -1,7 +1,7 @@
 import { getCalendarEventAction, type CalendarEventActions } from '../calendar-event-actions';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { getEventColor } from '@/constants/event-colors';
+import { getEventColor, getEventColorText } from '@/constants/event-colors';
 import { Radii, Spacing, Typography } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
@@ -42,7 +42,7 @@ export function TwoDayAllDayLayer({ layout, columnWidth, height, rowHeight, visi
         ? Math.max(0, visibleStartIndex - segment.startIndex) * columnWidth + 6
         : 6;
       const labelOpacityOffset = (labelLeft + Math.min(columnWidth, 48) / 2) / Math.max(1, segment.spanDays * columnWidth - 4);
-      const eventText = item.colorId === null ? theme.calendarEventText : theme.background;
+      const eventText = item.colorId === null || item.colorId === 'holiday' ? theme.calendarEventText : getEventColorText(item.colorId, scheme);
       const textStyle = isFaded
         ? getTimelineGradientTextStyle(segment.opacityStops, labelOpacityOffset, color, theme, eventText)
         : { color: item.colorId === 'holiday' ? theme.calendarHoliday : eventText };

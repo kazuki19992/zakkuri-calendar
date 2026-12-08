@@ -65,11 +65,11 @@ describe('予定編集の追加項目', () => {
     const view = await render(<EventColorPicker value={null} disabled={false} onChange={onChange} />);
     expect(view.getByTestId('event-editor.selected-color-swatch')).toBeOnTheScreen();
     await user.press(view.getByLabelText('予定の色、カレンダーの色、選択する'));
-    expect(view.getByLabelText('赤')).toBeOnTheScreen();
-    expect(StyleSheet.flatten(view.getByTestId('event-editor.color-option-red-swatch').props.style))
-      .toMatchObject({ backgroundColor: '#B3261E' });
-    await user.press(view.getByLabelText('赤'));
-    expect(onChange).toHaveBeenCalledWith('red');
+    expect(view.getByLabelText('トマト')).toBeOnTheScreen();
+    expect(StyleSheet.flatten(view.getByTestId('event-editor.color-option-tomato-swatch').props.style))
+      .toMatchObject({ backgroundColor: '#b02020' });
+    await user.press(view.getByLabelText('トマト'));
+    expect(onChange).toHaveBeenCalledWith('tomato');
   });
 
   it('dark themeでも各色候補に対応する色見本を表示する', async () => {
@@ -77,9 +77,9 @@ describe('予定編集の追加項目', () => {
     const user = userEvent.setup();
     const view = await render(<EventColorPicker value="red"
       disabled={false} onChange={jest.fn()} />);
-    await user.press(view.getByLabelText('予定の色、赤、選択する'));
-    expect(StyleSheet.flatten(view.getByTestId('event-editor.color-option-red-swatch').props.style))
-      .toMatchObject({ backgroundColor: '#F28B82' });
+    await user.press(view.getByLabelText('予定の色、トマト、選択する'));
+    expect(StyleSheet.flatten(view.getByTestId('event-editor.color-option-tomato-swatch').props.style))
+      .toMatchObject({ backgroundColor: '#f06060' });
     jest.mocked(useColorScheme).mockReturnValue('light');
   });
 
@@ -90,7 +90,7 @@ describe('予定編集の追加項目', () => {
     const field = view.getByLabelText('予定の色、カレンダーの色、選択する');
     expect(field).toBeDisabled();
     await user.press(field);
-    expect(view.queryByText('赤')).toBeNull();
+    expect(view.queryByText('トマト')).toBeNull();
   });
 
   it('場所の入力欄を表示する',async()=>{const view=await render(<EventMetadataFields location="" disabled={false} onLocationChange={jest.fn()}/>);expect(view.getByLabelText('場所')).toBeOnTheScreen();});

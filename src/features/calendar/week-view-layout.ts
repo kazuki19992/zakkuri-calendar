@@ -17,7 +17,11 @@ export function createWeekTimelineLayout(items: readonly TimelineItemViewModel[]
   hiddenIds: readonly string[];
 }> {
   const limit = Math.min(2, Math.max(1, Math.floor(columnWidth / WEEK_MIN_LANE_WIDTH)));
-  const candidates = items.map((item) => ({ item, ...getTimelineItemFrame(item, scale) }))
+  // 週表示は従来どおり最小高を確保し、隣接する枠の衝突を省略件数へ回す。
+  const candidates = items.map((source) => {
+    const item = { ...source, adjacent: undefined };
+    return { item, ...getTimelineItemFrame(item, scale) };
+  })
     .sort((a, b) => a.top - b.top || a.item.startMinute - b.item.startMinute || a.item.id.localeCompare(b.item.id));
   const visible: TimelineItemViewModel[] = [];
   const hiddenIds: string[] = [];

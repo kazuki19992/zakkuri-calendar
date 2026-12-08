@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CALENDAR_COLOR_IDS } from '@/domain/calendar/calendar-color';
 import type { EventColorId } from '@/domain/calendar/event-color';
 import type {
   ExternalCalendarDisplayPreference,
@@ -15,13 +16,11 @@ function keyFor({ source, calendarId }: ExternalCalendarKey): string {
   return JSON.stringify([source, calendarId]);
 }
 
-const initialColors = ['purple', 'orange', 'teal', 'red', 'blue', 'ochre', 'gray', 'green'] as const;
-
 function defaultColor({ source, calendarId }: ExternalCalendarKey): EventColorId {
-  if (source === 'google') return 'blue';
+  if (source === 'google') return 'umi';
   // 選択中のカレンダーが入れ替わっても既存の予定は同じ色で表示する。
   const index = Array.from(calendarId).reduce((hash, character) => (hash * 31 + character.charCodeAt(0)) >>> 0, 0);
-  return initialColors[index % initialColors.length];
+  return CALENDAR_COLOR_IDS[index % CALENDAR_COLOR_IDS.length];
 }
 
 const defaultPreference: ExternalCalendarDisplayPreference = { visible: true, colorId: null };

@@ -10,6 +10,7 @@ import {
   computeHourLineTop,
   doesTimelineLabelOverlap,
   getTimelineHourLabelOpacity,
+  getTimelineItemFrame,
   computeNowLineTop,
   computePeakOpacityOffset,
   computeTimelineScale,
@@ -221,6 +222,42 @@ describe('日別タイムライン配置', () => {
     });
 
     expect(item.opacityStops).toEqual(expected);
+  });
+
+  it('終了と次の開始が近い予定は同じ列に置き、縮尺を変えても表示が重ならない', () => {
+    const items = createDayTimelineItems({
+      date: '2026-09-09',
+      occurrences: asOccurrences([
+        exact('先の予定', '18:24', { type: 'fixed', minutes: 35 }),
+        exact('次の予定', '19:00', { type: 'fixed', minutes: 60 }),
+      ]),
+      definitions: new Map(),
+      undeterminedFadeMinutes: 120,
+    });
+    expect(items.map(({ overlapCount }) => overlapCount)).toEqual([1, 1]);
+    for (const scale of [0.5, 1.4]) {
+      const first = getTimelineItemFrame(items[0], scale);
+      const next = getTimelineItemFrame(items[1], scale);
+      expect(first.top + first.height).toBeLessThanOrEqual(next.top + 1e-6);
+    }
+  });
+
+  it('日末で隣接する予定も時刻順の同じ列に収める', () => {
+    const items = createDayTimelineItems({
+      date: '2026-09-09',
+      occurrences: asOccurrences([
+        exact('先の予定', '23:50', { type: 'fixed', minutes: 9 }),
+        exact('日末', '23:59', { type: 'instant' }),
+      ]),
+      definitions: new Map(),
+      undeterminedFadeMinutes: 120,
+    });
+    expect(items.map(({ overlapCount }) => overlapCount)).toEqual([1, 1]);
+    const first = getTimelineItemFrame(items[0], 1);
+    const last = getTimelineItemFrame(items[1], 1);
+    expect(first.top + first.height).toBeLessThanOrEqual(last.top + 1e-6);
+    expect(last.top + last.height).toBeCloseTo(TIMELINE_HEIGHT);
+    expect(last.height).toBeGreaterThan(0);
   });
 
   it('重なる予定へ決定的な横レーンを割り当てる', () => {

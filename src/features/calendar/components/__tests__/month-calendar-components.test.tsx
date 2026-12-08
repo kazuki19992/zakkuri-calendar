@@ -2,6 +2,7 @@ import { render, userEvent } from '@testing-library/react-native';
 import { Platform, StyleSheet } from 'react-native';
 import type { ReactNode } from 'react';
 import type { ViewProps } from 'react-native';
+import { getEventColorText } from '@/constants/event-colors';
 import { Colors, Radii } from '@/constants/theme';
 import type { MonthDayViewModel, MonthWeekViewModel } from '../../month-view-model';
 import { CalendarLoadState } from '../calendar-load-state';
@@ -100,6 +101,27 @@ describe('独自月カレンダー表示', () => {
     Object.defineProperty(Platform, 'OS', { configurable: true, value: platform });
   });
 
+  it('単日予定の角丸は週の中の帯の件数にかかわらず固定する', async () => {
+    const days = createDays();
+    const weeks = createWeeks(days).map((week) => ({
+      ...week, segments: week.segments.map((item) => ({ ...item, spanDays: 1 })),
+    }));
+    const renderGrid = (weekModels: readonly MonthWeekViewModel[]) =>
+      <MonthGrid days={days} weekModels={weekModels} onSelectDate={jest.fn()} onOpenDay={jest.fn()} />;
+    const view = await render(renderGrid(weeks));
+    const id = 'month-calendar.event-block.series-1:recurrence:2026-09-21';
+    const radii = {
+      borderTopLeftRadius: 4, borderTopRightRadius: 4, borderBottomLeftRadius: 4, borderBottomRightRadius: 4,
+    };
+    expect(view.getByTestId(id)).toHaveStyle(radii);
+
+    const busyWeeks = weeks.map((week) => ({
+      ...week, segments: [...week.segments, ...week.segments.map((item) => ({ ...item, id: 'other-event', lane: 1 as const }))],
+    }));
+    await view.rerender(renderGrid(busyWeeks));
+    expect(view.getByTestId(id)).toHaveStyle(radii);
+  });
+
   it('不透明な月表示の予定帯は指定色で塗り、週をまたぐ辺の角を丸めない', async () => {
     const days = createDays();
     const weeks = createWeeks(days).map((week) => ({
@@ -111,13 +133,13 @@ describe('独自月カレンダー表示', () => {
     const blockStyle = StyleSheet.flatten(view.getByTestId(blockId).props.style);
 
     expect(blockStyle).toMatchObject({
-      backgroundColor: '#B3261E',
-      borderTopRightRadius: 8,
-      borderBottomRightRadius: 8,
+      backgroundColor: '#b02020',
+      borderTopRightRadius: 4,
+      borderBottomRightRadius: 4,
     });
     expect(blockStyle.borderTopLeftRadius ?? 0).toBe(0);
     expect(view.queryByTestId(`${blockId}.gradient`, { includeHiddenElements: true })).toBeNull();
-    expect(StyleSheet.flatten(view.getByText('10:00 通院').props.style).color).toBe(Colors.light.background);
+    expect(StyleSheet.flatten(view.getByText('10:00 通院').props.style).color).toBe(getEventColorText('tomato', 'light'));
   });
 
   it('今週中の予定は帯の右端に文字を置き、文字の下にもグラデーションを表示する', async () => {

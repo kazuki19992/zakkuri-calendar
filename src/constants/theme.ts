@@ -3,7 +3,7 @@ import '@/global.css';
 import { Platform } from 'react-native';
 import { DEFAULT_CALENDAR_COLOR_ID, type PrimaryCalendarColorId } from '@/domain/calendar/calendar-color';
 import { getCalendarColorPreset } from './calendar-color-presets';
-import { getContrastRatio } from './event-colors';
+import { getContrastRatio, getReadableAccentTextColor } from './event-colors';
 
 const baseColors = {
   light: {
@@ -59,8 +59,7 @@ function createCalendarTheme(scheme: keyof typeof baseColors, colorId: PrimaryCa
   for (let step = 1; step <= 10 && textBackgrounds.some((color) => getContrastRatio(calendarAccentText, color) < 4.5); step++) {
     calendarAccentText = mixColor(accent, base.text, step / 10);
   }
-  const calendarEventText = getContrastRatio(accent, onAccent) >= 4.5 ? onAccent
-    : getContrastRatio(accent, '#FFFFFF') > getContrastRatio(accent, '#000000') ? '#FFFFFF' : '#000000';
+  const calendarEventText = getReadableAccentTextColor(accent, onAccent);
   return {
     ...base,
     backgroundSelected,
@@ -120,6 +119,7 @@ export const Spacing = {
 } as const;
 
 export const Radii = {
+  monthEvent: 4,
   small: 8,
   large: 12,
   full: 999,

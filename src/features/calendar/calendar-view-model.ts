@@ -1,6 +1,7 @@
 import { calendarEventSourceLabel, type ExternalEventLocation } from './calendar-event-actions';
 import {deadlineWarningLabel} from '@/domain/calendar/relative-recurrence';
 import { type CalendarDisplayEvent, type CalendarDisplayOccurrence } from './external-calendar-occurrence';
+import type { EventColorId } from '@/domain/calendar/event-color';
 import type { HolidayRangeResult } from '@/domain/calendar/holiday';
 
 export type HolidaySupport = 'available' | 'unsupported';
@@ -18,6 +19,7 @@ export type AgendaItemViewModel = Readonly<{
   originalOccurrenceDate?: string;
   externalEvent?: ExternalEventLocation;
   title: string;
+  colorId?: EventColorId;
   temporalLabel: string;
   rangeLabel?: string;
   accessibilityLabel: string;
@@ -86,6 +88,7 @@ export function createAgendaItems(
         ? {}
         : { originalOccurrenceDate: occurrence.occurrenceIdentity.originalOccurrenceDate }),
       title: event.temporalType === 'fuzzy' && deadlineWarningLabel(event) ? `要確認・${event.title}` : event.title,
+      ...(event.colorId === null ? {} : { colorId: event.colorId }),
       temporalLabel,
       ...(rangeLabel === null ? {} : { rangeLabel }),
       accessibilityLabel: [

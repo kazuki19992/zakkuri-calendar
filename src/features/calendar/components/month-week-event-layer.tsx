@@ -1,4 +1,4 @@
-import { calendarEventDisplayTitle, getCalendarEventAction, type CalendarEventActions } from '../calendar-event-actions';
+import { getCalendarEventAction, type CalendarEventActions } from '../calendar-event-actions';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { getEventColor } from '@/constants/event-colors';
@@ -50,7 +50,7 @@ export function MonthWeekEventLayer({ week, onOpenDay, onEditEvent, onOpenExtern
             const testID = `month-calendar.event-block.${item.id}`;
             const isSaved = item.externalEvent === undefined && savedEvent?.id === item.eventId
               && week.days.slice(item.startWeekday, item.startWeekday + item.spanDays).some((day) => day.date === savedEvent.date);
-            const title = calendarEventDisplayTitle(item, item.spanDays === 1);
+            const title = item.title;
             return (
               <Pressable key={item.id} testID={testID}
                 accessibilityRole="button" accessibilityLabel={item.accessibilityLabel}

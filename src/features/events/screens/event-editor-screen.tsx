@@ -1,4 +1,6 @@
 import { Spacing, Typography } from '@/constants/theme';
+import { DEFAULT_CALENDAR_ID } from '@/domain/calendar/calendar';
+import { EventSingleSelectField } from '../components/event-single-select-field';
 import { getEventColor } from '@/constants/event-colors';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import {useInlineNoteEditor} from '../hooks/use-inline-note-editor';
@@ -36,7 +38,9 @@ export function EventEditorScreen({ state, onSave, onDelete, onSelectScope, onCa
   const busy = state.isBusy;
   const showFuzzyFields = state.editorTab === 'fuzzy' && !state.isAllDay;
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
-  const previewColor = state.colorId === null ? theme.calendarEvent : getEventColor(state.colorId, scheme);
+  const inheritedColor = state.calendarId && state.calendarId !== DEFAULT_CALENDAR_ID
+    ? getEventColor(state.calendarColorId, scheme) : theme.calendarEvent;
+  const previewColor = state.colorId === null ? inheritedColor : getEventColor(state.colorId, scheme);
   const note=useInlineNoteEditor(state.noteSession,busy||state.scopeRequest!==null);
   const {bindRoot,bindScroll,onRootLayout,onScroll,endEditing,keyboardInset}=note;
   const section = (title: string, child: React.ReactNode) => (
@@ -58,6 +62,16 @@ export function EventEditorScreen({ state, onSave, onDelete, onSelectScope, onCa
           <View onTouchStart={endEditing}>
             <TextInput autoFocus={state.mode === 'create'} accessibilityLabel="タイトル" placeholder="タイトルを追加" placeholderTextColor={theme.textSecondary} value={state.title} onFocus={endEditing} onChangeText={state.setTitle} editable={!busy} style={[styles.titleInput, { color: theme.text, borderBottomColor: theme.calendarBorder }]} />
             {state.titleError ? <Text accessibilityRole="alert" style={{ color: theme.danger }}>{state.titleError}</Text> : null}
+            {state.calendarOptions && state.calendarOptions.length > 1 && state.calendarId ? (
+              state.mode === 'create' ? (
+                <EventSingleSelectField label="カレンダー" value={state.calendarId}
+                  options={state.calendarOptions.map(({ id, name }) => ({ value: id, label: name }))}
+                  testID="event-editor.calendar" disabled={busy} onChange={(id) => { void state.selectCalendar?.(id); }} />
+              ) : (
+                <Text accessibilityLabel={`カレンダー、${state.calendarName}`}
+                  style={[styles.calendarName, { color: theme.textSecondary }]}>{state.calendarName}</Text>
+              )
+            ) : null}
             <EventEditorTabs value={state.editorTab} disabled={busy} onChange={(tab) => { Keyboard.dismiss(); state.setEditorTab(tab); }} />
           </View>
           <EventEditorTabContent tab={state.editorTab}>
@@ -89,7 +103,7 @@ export function EventEditorScreen({ state, onSave, onDelete, onSelectScope, onCa
                 </>:null}
                 {!state.isRecurrenceEditable ? <Text style={{ color: theme.textSecondary }}>複数日のざっくり予定では現在利用できません</Text> : null}
               </>)}
-              {section('色', <EventColorPicker value={state.colorId}
+              {section('色', <EventColorPicker value={state.colorId} inheritedColor={inheritedColor}
                 disabled={busy} onChange={state.setColorId} />)}
               {section('場所', <EventMetadataFields location={state.location} disabled={busy}
                 onLocationChange={state.setLocation} />)}
@@ -116,5 +130,6 @@ const styles = StyleSheet.create({
   titleInput: { borderBottomWidth: StyleSheet.hairlineWidth, fontSize: Typography.title, minHeight: 56, paddingHorizontal: 0 },
   section: { gap: Spacing.twelve, paddingBottom: Spacing.three, paddingTop: Spacing.three },
   sectionTitle: { fontSize: Typography.body, fontWeight: '600' },
+  calendarName: { fontSize: Typography.body, paddingVertical: Spacing.two },
   editorFields: { marginTop: Spacing.three },
 });

@@ -7,8 +7,9 @@ import { EventSingleSelectField } from './event-single-select-field';
 
 type EventColorSelection = EventColorId | 'calendar';
 
-export function EventColorPicker({ value, disabled, onChange }: Readonly<{
+export function EventColorPicker({ value, disabled, onChange, inheritedColor }: Readonly<{
   value: EventColorId | null;
+  inheritedColor?: string;
   disabled: boolean;
   onChange(value: EventColorId | null): void;
 }>) {
@@ -16,7 +17,7 @@ export function EventColorPicker({ value, disabled, onChange }: Readonly<{
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const options = [
     { value: 'calendar' as const, label: 'カレンダーの色',
-      color: theme.calendarEvent },
+      color: inheritedColor ?? theme.calendarEvent },
     ...EVENT_COLOR_PALETTE.map((item) => ({
       value: item.id,
       label: item.label,

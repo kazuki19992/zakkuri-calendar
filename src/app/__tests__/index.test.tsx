@@ -95,7 +95,7 @@ describe('ホームルート', () => {
     jest.mocked(useLocalSearchParams).mockReturnValue({ day: '2026-12-31', request: 'preview-a' });
     jest.mocked(useRepositories).mockReturnValue({} as ReturnType<typeof useRepositories>);
     jest.mocked(useCalendarRefresh).mockReturnValue({ revision: 0, notifyChanged: jest.fn() });
-    jest.mocked(useCalendarView).mockReturnValue({ status: 'ready', mode: 'day', isPeriodLoading: false, showDay } as unknown as CalendarViewState);
+    jest.mocked(useCalendarView).mockReturnValue({ status: 'ready', otherCalendars: [], mode: 'day', isPeriodLoading: false, showDay } as unknown as CalendarViewState);
     jest.mocked(useRouter).mockReturnValue({ setParams } as unknown as ReturnType<typeof useRouter>);
     await render(<IndexRoute />);
     expect(useCalendarView).toHaveBeenLastCalledWith(expect.objectContaining({ initialDay: '2026-12-31' }));
@@ -110,7 +110,7 @@ describe('ホームルート', () => {
     jest.mocked(useRouter).mockReturnValue({ push } as unknown as ReturnType<typeof useRouter>);
     const repositories = { notifications: { readSnapshot: jest.fn(), getRevision: jest.fn(), markApplied: jest.fn(), recordFailure: jest.fn() },
       googleSync: {} as ReturnType<typeof useRepositories>['googleSync'],
-      calendars: { getDefault: jest.fn(), setColor: jest.fn() },
+      calendars: { getDefault: jest.fn(), setColor: jest.fn(), list: jest.fn(), create: jest.fn() },
       events: {
         create: jest.fn(),
         getById: jest.fn(),
@@ -132,6 +132,7 @@ describe('ホームルート', () => {
         getNotificationDefault: jest.fn().mockResolvedValue(null), setNotificationDefault: jest.fn(), getDefaultExactDuration: jest.fn(),
         setDefaultExactDuration: jest.fn(),
         setUndeterminedFadeMinutes: jest.fn(), getUndeterminedFadeMinutes: jest.fn(),
+        getExternalCalendarDisplay: jest.fn(), setExternalCalendarDisplay: jest.fn(),
         getCalendarVisible: jest.fn(),
         setCalendarVisible: jest.fn(),
         getPrimaryCalendarColor: jest.fn().mockResolvedValue(null),
@@ -144,7 +145,7 @@ describe('ホームルート', () => {
         setThisWeekDeadlineWeekday: jest.fn(),
       },
     };
-    const state = { mode: 'twoDay' } as CalendarViewState;
+    const state = { mode: 'twoDay', otherCalendars: [] } as unknown as CalendarViewState;
     jest.mocked(useRepositories).mockReturnValue(repositories);
     jest.mocked(useCalendarRefresh).mockReturnValue({ revision: 4, notifyChanged: jest.fn() });
     jest.mocked(useCalendarView).mockReturnValue(state);

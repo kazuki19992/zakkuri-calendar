@@ -311,6 +311,25 @@ describe('予定編集の主要状態', () => {
     });
   });
 
+  it('追加カレンダーへざっくり予定を保存し、入力と対応する時間表現を引き継ぐ', async () => {
+    const repositories = createRepositories();
+    const work = { ...calendar, id: 'work', name: '仕事', colorId: 'purple' } as const;
+    const workMorning = { ...morning, id: 'work:morning', calendarId: work.id };
+    const calendars = { ...repositories.calendars, list: jest.fn().mockResolvedValue([calendar, work]) };
+    repositories.temporalDefinitions.listEnabled.mockImplementation(async (id) => id === work.id ? [workMorning] : [morning]);
+    const { result } = await renderHook(() => useEventEditor({ ...repositories, calendars, initial, createId: () => 'new' }));
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    await act(() => result.current.setTitle('会議'));
+    await act(() => result.current.selectDefinition(morning.id));
+    await act(async () => { await result.current.selectCalendar?.(work.id); });
+    expect(result.current).toMatchObject({ calendarId: work.id, title: '会議', selectedDefinitionId: workMorning.id });
+    await act(async () => { expect(await result.current.save()).toBe(true); });
+    expect(repositories.events.create).toHaveBeenCalledWith(
+      expect.objectContaining({ event: expect.objectContaining({ calendarId: work.id, temporalDefinitionId: workMorning.id }) }),
+      expect.anything(),
+    );
+  });
+
   it('新規作成はざっくりで開き、タブ往復では入力を保持する', async () => {
     const repositories = createRepositories();
     const { result } = await renderHook(() => useEventEditor({ ...repositories, initial }));

@@ -57,6 +57,19 @@ export interface CalendarRepository {
   setColor(id: string, colorId: EventColorId, updatedAt: string): Promise<void>;
 }
 
+export interface CalendarCollectionRepository extends CalendarRepository {
+  list(): Promise<Calendar[]>;
+  create(input: Readonly<{ id: string; name: string; colorId: EventColorId; now: string }>): Promise<Calendar>;
+}
+
+export type ExternalCalendarKey = Readonly<{ source: 'google' | 'apple'; calendarId: string }>;
+export type ExternalCalendarDisplayPreference = Readonly<{ colorId: EventColorId | null; visible: boolean }>;
+
+export interface ExternalCalendarDisplayRepository {
+  getExternalCalendarDisplay(key: ExternalCalendarKey): Promise<ExternalCalendarDisplayPreference>;
+  setExternalCalendarDisplay(key: ExternalCalendarKey, value: ExternalCalendarDisplayPreference, updatedAt: string): Promise<void>;
+}
+
 export type TemporalUpdatePreview = Readonly<{ token: string; count: number; definition: TemporalDefinition; next: TemporalDefinition }>;
 export type TemporalUpdateCommand = Readonly<{ id: string; patch: TemporalDefinitionPatch; token: string; now: string }>;
 
@@ -72,11 +85,11 @@ export interface TemporalDefinitionRepository {
 export type CalendarTemporalSchedule = Readonly<{ schedule: CalendarScheduleSnapshot; definitions: readonly TemporalDefinition[]; undeterminedFadeMinutes: number }>;
 
 export interface EventRepository {
-  readTemporalSchedule(calendarId: string, from: string, through: string): Promise<CalendarTemporalSchedule>;
+  readTemporalSchedule(calendarId: string | null, from: string, through: string): Promise<CalendarTemporalSchedule>;
   create(event: EventAggregate, expectedDefinition?: DefinitionExpectation): Promise<void>;
   getById(id: string): Promise<EventAggregate | null>;
   listByAnchorRange(calendarId: string, from: string, through: string): Promise<CalendarEvent[]>;
-  listSchedule(calendarId: string, from: string, through: string): Promise<CalendarScheduleSnapshot>;
+  listSchedule(calendarId: string | null, from: string, through: string): Promise<CalendarScheduleSnapshot>;
   getOccurrenceEditData(identity: OccurrenceIdentity): Promise<OccurrenceEditData | null>;
   saveOccurrenceException(command: SaveOccurrenceExceptionCommand): Promise<void>;
   deleteOccurrenceException(command: DeleteOccurrenceExceptionCommand): Promise<void>;

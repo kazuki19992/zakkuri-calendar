@@ -2,6 +2,7 @@ import type { GoogleDeviceConnection } from '@/domain/google-sync/google-event';
 
 export const GOOGLE_CONNECTION_KEY = 'google_calendar_connection';
 export const APPLE_CALENDAR_IDS_KEY = 'apple_calendar_ids';
+export const EXTERNAL_CALENDAR_DISPLAY_PREFIX = 'external_calendar_display:';
 
 export function isNonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;

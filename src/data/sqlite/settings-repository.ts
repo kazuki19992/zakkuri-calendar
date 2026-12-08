@@ -7,7 +7,9 @@ import {
   parseCalendarViewMode,
   type CalendarViewMode,
 } from '@/domain/calendar/calendar-view-mode';
-import type { SettingsRepository } from '@/domain/calendar/repositories';
+import type { ExternalCalendarDisplayPreference, ExternalCalendarDisplayRepository, ExternalCalendarKey, SettingsRepository } from '@/domain/calendar/repositories';
+import { parseEventColorId } from '@/domain/calendar/event-color';
+import { EXTERNAL_CALENDAR_DISPLAY_PREFIX } from './external-calendar-settings';
 import type { AppDatabase } from './database';
 import { DEFAULT_HOLIDAY_PREFERENCES, parseHolidayPreferences, type HolidayPreferencesV1 } from '@/domain/calendar/holiday-preferences';
 import type { WeekStartsOn } from '@/domain/calendar/month';
@@ -34,7 +36,12 @@ function getCalendarVisibilityKey(calendarId: string): string {
   return `calendar_visible:${calendarId}`;
 }
 
-export class SqliteSettingsRepository implements SettingsRepository {
+function externalCalendarDisplayKey({ source, calendarId }: ExternalCalendarKey): string {
+  if (!calendarId.trim() || (source !== 'google' && source !== 'apple')) throw new Error('カレンダーを確認してください');
+  return EXTERNAL_CALENDAR_DISPLAY_PREFIX + JSON.stringify([source, calendarId]);
+}
+
+export class SqliteSettingsRepository implements SettingsRepository, ExternalCalendarDisplayRepository {
   constructor(private readonly database: AppDatabase) {}
 
   async getNotificationDefault(category: NotificationCategory): Promise<ReminderTiming | null> {
@@ -187,6 +194,32 @@ export class SqliteSettingsRepository implements SettingsRepository {
         $valueJson: JSON.stringify(visible),
         $updatedAt: updatedAt,
       },
+    );
+  }
+
+  async getExternalCalendarDisplay(calendar: ExternalCalendarKey): Promise<ExternalCalendarDisplayPreference> {
+    const row = await this.database.first<SettingRow>(
+      'SELECT value_json FROM app_settings WHERE key = $key',
+      { $key: externalCalendarDisplayKey(calendar) },
+    );
+    const value = row ? parseJson(row.value_json) : null;
+    if (typeof value !== 'object' || value === null) return { colorId: null, visible: true };
+    const color = parseEventColorId('colorId' in value ? value.colorId : null);
+    return {
+      colorId: color.ok ? color.value : null,
+      visible: 'visible' in value && typeof value.visible === 'boolean' ? value.visible : true,
+    };
+  }
+
+  async setExternalCalendarDisplay(calendar: ExternalCalendarKey, value: ExternalCalendarDisplayPreference, updatedAt: string): Promise<void> {
+    if ((value.colorId !== null && !parseEventColorId(value.colorId).ok) || typeof value.visible !== 'boolean') {
+      throw new Error('カレンダーの表示設定を確認してください');
+    }
+    await this.database.run(
+      `INSERT INTO app_settings (key, value_json, updated_at)
+       VALUES ($key, $valueJson, $updatedAt)
+       ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`,
+      { $key: externalCalendarDisplayKey(calendar), $valueJson: JSON.stringify(value), $updatedAt: updatedAt },
     );
   }
 

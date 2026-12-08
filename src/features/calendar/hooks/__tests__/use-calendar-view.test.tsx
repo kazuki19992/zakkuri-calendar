@@ -993,6 +993,29 @@ describe('カレンダー表示の状態調整', () => {
   });
 });
 
+it('追加の個人カレンダーは継承色を使い、表示を切っても既定の予定を残す', async () => {
+  const dependencies = createDependencies();
+  const work = { ...calendar, id: 'work', name: '仕事', colorId: 'purple' } as const;
+  const calendars = { ...dependencies.calendars, list: jest.fn().mockResolvedValue([calendar, work]) };
+  const workEvent: CalendarEvent = { ...event, temporalType: 'allDay', id: 'work-event', calendarId: work.id, title: '仕事の予定' };
+  const explicitEvent: CalendarEvent = { ...workEvent, id: 'explicit', colorId: 'orange' };
+  dependencies.events.listSchedule.mockResolvedValue({
+    events: [event, workEvent, explicitEvent], exceptions: [], replacementEvents: [],
+  });
+  const { result } = await renderHook(() => useCalendarView({
+    ...dependencies, calendars, now: () => new Date(2026, 8, 9, 12),
+  }));
+  await waitFor(() => expect(result.current.status).toBe('ready'));
+  expect(result.current.twoDayDays[0].allDayItems).toEqual(expect.arrayContaining([
+    expect.objectContaining({ eventId: 'work-event', colorId: 'purple' }),
+    expect.objectContaining({ eventId: 'explicit', colorId: 'orange' }),
+  ]));
+  await act(async () => { expect(await result.current.setCalendarVisible(false, work.id)).toBe(true); });
+  expect(result.current.isCalendarVisible).toBe(true);
+  expect(result.current.twoDayDays[0].allDayItems.map(({ eventId }) => eventId)).not.toContain('work-event');
+  expect(result.current.twoDayDays[0].timelineItems.map(({ eventId }) => eventId)).toContain(event.id);
+});
+
 describe('外部カレンダーの予定', () => {
   const google = { source: 'google' as const, calendarId: 'google-1', id: 'shared', title: 'Google の予定',
     startsAt: '2026-09-09', endsAt: '2026-09-11', allDay: true, seriesId: null, link: null };
@@ -1030,19 +1053,19 @@ describe('外部カレンダーの予定', () => {
     }]);
     const { result } = await renderHook(() => useCalendarView({
       ...dependencies, now: () => new Date(2026, 8, 9, 12), initialDay: '2026-09-09',
-      externalEvents: { listEvents, canShow: () => true, revision: 0 },
+      externalEvents: { listEvents, canShow: () => true, getColor: () => 'orange', revision: 0 },
     }));
     await waitFor(() => expect(result.current.status).toBe('ready'));
     expect(result.current.dayStrip.find(({ date }) => date === '2026-09-09')?.timelineItems).toEqual(expect.arrayContaining([
-      expect.objectContaining({ eventId: 'night', startMinute: 1320, endMinute: 1440, continuesToNextDay: false }),
+      expect.objectContaining({ eventId: 'night', colorId: 'orange', startMinute: 1320, endMinute: 1440, continuesToNextDay: false }),
     ]));
     await act(async () => { await result.current.selectMode('week'); });
     expect(result.current.weekStrip.find(({ date }) => date === '2026-09-09')?.timelineItems).toEqual(expect.arrayContaining([
-      expect.objectContaining({ eventId: 'night', accessibilityLabel: expect.stringContaining('端末のカレンダー') }),
+      expect.objectContaining({ eventId: 'night', colorId: 'orange', accessibilityLabel: expect.stringContaining('端末のカレンダー') }),
     ]));
     await act(async () => { await result.current.selectMode('month'); });
     expect(result.current.monthWeeks.flatMap(({ segments }) => segments)).toEqual(expect.arrayContaining([
-      expect.objectContaining({ eventId: 'night', spanDays: 1 }),
+      expect.objectContaining({ eventId: 'night', colorId: 'orange', spanDays: 1 }),
     ]));
   });
 });

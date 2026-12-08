@@ -1,8 +1,9 @@
-import { calendarEventDisplayTitle, getCalendarEventAction, type CalendarEventActions } from '../calendar-event-actions';
+import { getCalendarEventAction, type CalendarEventActions } from '../calendar-event-actions';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Radii, Spacing, Typography } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { CalendarEventColorDot } from './calendar-event-color-dot';
 import type { TwoDayViewModel } from '../two-day-view-model';
 
 export function AllDayList({ day, reduceMotion, onClose, onEditEvent, onOpenExternalEvent }: Readonly<{
@@ -27,8 +28,11 @@ export function AllDayList({ day, reduceMotion, onClose, onEditEvent, onOpenExte
         <ScrollView>
           {day.allDayItems.map((item) => {
             const content = <>
-              <Text style={{ color: item.kind === 'holiday' ? theme.calendarHoliday : theme.text,
-                fontWeight: item.kind !== 'holiday' ? '700' : '400' }}>{calendarEventDisplayTitle(item)}</Text>
+              <View style={styles.titleRow}>
+                {item.colorId && item.colorId !== 'holiday' ? <CalendarEventColorDot colorId={item.colorId} /> : null}
+                <Text style={[styles.title, { color: item.kind === 'holiday' ? theme.calendarHoliday : theme.text,
+                  fontWeight: item.kind !== 'holiday' ? '700' : '400' }]}>{item.title}</Text>
+              </View>
               <Text style={{ color: theme.textSecondary }}>{item.temporalLabel}</Text>
             </>;
             const style = [styles.item, { borderColor: theme.calendarBorder }];
@@ -52,6 +56,8 @@ const styles = StyleSheet.create({
   panel: { alignSelf: 'center', width: '100%', maxWidth: 480, maxHeight: '80%', borderRadius: Radii.large, paddingHorizontal: Spacing.three },
   header: { flexDirection: 'row', alignItems: 'center' },
   heading: { flex: 1, fontSize: Typography.row, fontWeight: '600' },
+  titleRow: { flexDirection: 'row', alignItems: 'center' },
+  title: { flexShrink: 1 },
   close: { minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
   item: { minHeight: 44, paddingVertical: Spacing.two, justifyContent: 'center', borderTopWidth: StyleSheet.hairlineWidth },
 });

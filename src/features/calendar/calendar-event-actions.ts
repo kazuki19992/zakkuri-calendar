@@ -31,12 +31,3 @@ export function getCalendarEventAction(
 export function calendarEventSourceLabel(location?: ExternalEventLocation): string | null {
   return location === undefined ? null : EXTERNAL_CALENDAR_LABELS[location.source];
 }
-
-export function calendarEventDisplayTitle(
-  item: Pick<CalendarEventSelection, 'externalEvent'> & { title: string },
-  compact = false,
-): string {
-  if (item.externalEvent === undefined) return item.title;
-  const label = item.externalEvent.source === 'apple' ? '端末' : compact ? 'G' : 'Google';
-  return `${label} · ${item.title}`;
-}

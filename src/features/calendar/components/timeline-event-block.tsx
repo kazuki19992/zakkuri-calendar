@@ -1,4 +1,4 @@
-import { calendarEventDisplayTitle, getCalendarEventAction, type CalendarEventActions } from '../calendar-event-actions';
+import { getCalendarEventAction, type CalendarEventActions } from '../calendar-event-actions';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '@/hooks/use-theme';
@@ -71,7 +71,7 @@ export function TimelineEventBlock({ item, scale = 1, compact = false, highlight
         style={[styles.savedOutline, continuedEdges, { borderColor: theme.calendarAccent }]} /> : null}
       {item.isInstant ? <View style={[styles.instantLine, { backgroundColor: eventColor }]} /> : null}
       <View pointerEvents="none" testID={`timeline-event.${item.id}.text`} style={[styles.text, { justifyContent: textAnchor }]}>
-        <Text numberOfLines={compact ? 1 : 2} style={[styles.title, textStyle]}>{calendarEventDisplayTitle(item, compact)}</Text>
+        <Text numberOfLines={compact ? 1 : 2} style={[styles.title, textStyle]}>{item.title}</Text>
         <Text numberOfLines={1} style={[styles.time, textStyle]}>{item.temporalLabel}</Text>
       </View>
     </View>

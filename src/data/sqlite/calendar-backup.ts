@@ -2,7 +2,7 @@ import { format } from 'date-fns';
 import { Directory, File, Paths } from 'expo-file-system';
 import { isAvailableAsync, shareAsync } from 'expo-sharing';
 import { backupDatabaseAsync, openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
-import { APPLE_CALENDAR_IDS_KEY, GOOGLE_CONNECTION_KEY } from './external-calendar-settings';
+import { APPLE_CALENDAR_IDS_KEY, EXTERNAL_CALENDAR_DISPLAY_PREFIX, GOOGLE_CONNECTION_KEY } from './external-calendar-settings';
 
 export async function writeCalendarBackup(sourceDatabase: SQLiteDatabase): Promise<void> {
   if (!(await isAvailableAsync())) throw new Error('Backup sharing is unavailable');
@@ -22,9 +22,10 @@ export async function writeCalendarBackup(sourceDatabase: SQLiteDatabase): Promi
         DELETE FROM google_calendar_events;
         DELETE FROM google_calendar_sync_state;
       `);
-      await destDatabase.runAsync('DELETE FROM app_settings WHERE key IN ($googleConnection, $appleCalendarIds)', {
+      await destDatabase.runAsync('DELETE FROM app_settings WHERE key IN ($googleConnection, $appleCalendarIds) OR key GLOB $externalCalendarDisplay', {
         $googleConnection: GOOGLE_CONNECTION_KEY,
         $appleCalendarIds: APPLE_CALENDAR_IDS_KEY,
+        $externalCalendarDisplay: `${EXTERNAL_CALENDAR_DISPLAY_PREFIX}*`,
       });
       await destDatabase.execAsync('VACUUM');
     } finally {

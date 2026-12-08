@@ -1,9 +1,10 @@
-import { calendarEventDisplayTitle, getCalendarEventAction, type CalendarEventActions } from '../calendar-event-actions';
+import { getCalendarEventAction, type CalendarEventActions } from '../calendar-event-actions';
 import { Radii, Spacing, Typography } from '@/constants/theme';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import type { AgendaItemViewModel } from '../month-view-model';
 import { useTheme } from '@/hooks/use-theme';
+import { CalendarEventColorDot } from './calendar-event-color-dot';
 
 export type SelectedDayAgendaProps = Readonly<{
   selectedDate: string;
@@ -45,7 +46,10 @@ export function SelectedDayAgenda({
     if (isPreview) return (
       <View key={item.id} testID={testID} accessible accessibilityLabel={item.accessibilityLabel}
         style={[styles.previewItem, { height: rowHeight, borderTopColor: theme.calendarBorder }]}>
-        <Text numberOfLines={1} style={[styles.previewItemTitle, { color: theme.text }]}>{calendarEventDisplayTitle(item)}</Text>
+        <View style={styles.titleRow}>
+          {item.colorId ? <CalendarEventColorDot colorId={item.colorId} /> : null}
+          <Text numberOfLines={1} style={[styles.previewItemTitle, { color: theme.text }]}>{item.title}</Text>
+        </View>
         <Text numberOfLines={1} style={[styles.itemMeta, { color: theme.textSecondary }]}>{item.temporalLabel}</Text>
       </View>
     );
@@ -57,7 +61,8 @@ export function SelectedDayAgenda({
           item.kind === 'fuzzyRange' && { borderColor: theme.calendarAccent },
           item.kind === 'fuzzyRange' && styles.fuzzyRangeItem,
         ]}>
-        <Text style={[styles.itemTitle, { color: theme.text }]}>{calendarEventDisplayTitle(item)}</Text>
+        {item.colorId ? <CalendarEventColorDot colorId={item.colorId} /> : null}
+        <Text style={[styles.itemTitle, { color: theme.text }]}>{item.title}</Text>
         <Text style={[styles.itemMeta, { color: theme.textSecondary }]}>{item.temporalLabel}</Text>
       </Pressable>
     );
@@ -101,7 +106,8 @@ const styles = StyleSheet.create({
   previewTitle: { fontSize: Typography.title },
   previewList: { flex: 1, minHeight: 0, overflow: 'hidden' },
   previewItem: { borderTopWidth: StyleSheet.hairlineWidth, justifyContent: 'center', gap: Spacing.half },
-  previewItemTitle: { fontSize: Typography.body, fontWeight: '400' },
+  titleRow: { flexDirection: 'row', alignItems: 'center' },
+  previewItemTitle: { flexShrink: 1, fontSize: Typography.body, fontWeight: '400' },
   overflow: { borderTopWidth: StyleSheet.hairlineWidth, justifyContent: 'center' },
   title: { fontSize: Typography.row, fontWeight: '600' },
   holiday: { fontSize: Typography.caption, fontWeight: '400', marginTop: Spacing.half },

@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '@/hooks/use-theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { getTimelineGradientTextStyle } from '../timeline-gradient-text';
-import { getEventColor } from '@/constants/event-colors';
+import { getEventColor, getEventColorText } from '@/constants/event-colors';
 import { Radii, Spacing, Typography } from '@/constants/theme';
 import {
   getTimelineItemFrame,
@@ -44,7 +44,7 @@ export function TimelineEventBlock({ item, scale = 1, compact = false, highlight
   const useTop = (!isFaded && height <= 56) || (compact && peak <= 0.65);
   const textAnchor = useTop ? 'flex-start' : resolveTextAnchor(peak);
   const textOffset = textAnchor === 'flex-start' ? 0.2 : textAnchor === 'flex-end' ? 0.8 : 0.5;
-  const eventText = item.colorId === null ? theme.calendarEventText : theme.background;
+  const eventText = item.colorId === null ? theme.calendarEventText : getEventColorText(item.colorId, colorScheme);
   const textStyle = isFaded
     ? getTimelineGradientTextStyle(item.opacityStops, textOffset, eventColor, theme, eventText)
     : { color: eventText };

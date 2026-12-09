@@ -1,33 +1,25 @@
-import {
-  DEFAULT_EVENT_COLOR_ID,
-  EVENT_COLOR_IDS,
-  type EventColorId,
-} from '@/domain/calendar/event-color';
+import { DEFAULT_CALENDAR_COLOR_ID, parsePrimaryCalendarColorId } from '@/domain/calendar/calendar-color';
+import type { EventColorId } from '@/domain/calendar/event-color';
+import { getCalendarColorPreset } from './calendar-color-presets';
 
-export { DEFAULT_EVENT_COLOR_ID, EVENT_COLOR_IDS, type EventColorId };
+export type { EventColorId };
 
-export const EVENT_COLOR_PALETTE: readonly Readonly<{
-  id: EventColorId;
-  label: string;
-  light: string;
-  dark: string;
-}>[] = [
-  { id: 'blue', label: '青', light: '#185ABC', dark: '#AECBFA' },
-  { id: 'teal', label: '青緑', light: '#00695C', dark: '#80CBC4' },
-  { id: 'green', label: '緑', light: '#2E7D32', dark: '#81C995' },
-  { id: 'ochre', label: '黄土', light: '#795548', dark: '#FDD663' },
-  { id: 'orange', label: '橙', light: '#A14200', dark: '#FFB74D' },
-  { id: 'red', label: '赤', light: '#B3261E', dark: '#F28B82' },
-  { id: 'purple', label: '紫', light: '#6A1B9A', dark: '#D7AEFB' },
-  { id: 'gray', label: '灰', light: '#5F6368', dark: '#BDC1C6' },
-];
-
-export function getEventColor(id: EventColorId, colorScheme: 'light' | 'dark'): string {
-  return (EVENT_COLOR_PALETTE.find((color) => color.id === id) ?? EVENT_COLOR_PALETTE[0])[colorScheme];
+export function getEventColorPreset(id: EventColorId) {
+  return getCalendarColorPreset(parsePrimaryCalendarColorId(id) ?? DEFAULT_CALENDAR_COLOR_ID);
 }
 
-export function getEventColorLabel(id: EventColorId): string {
-  return (EVENT_COLOR_PALETTE.find((color) => color.id === id) ?? EVENT_COLOR_PALETTE[0]).label;
+export function getEventColor(id: EventColorId, colorScheme: 'light' | 'dark'): string {
+  return getEventColorPreset(id)[colorScheme].accent;
+}
+
+export function getEventColorText(id: EventColorId, colorScheme: 'light' | 'dark'): string {
+  const { accent, onAccent } = getEventColorPreset(id)[colorScheme];
+  return getReadableAccentTextColor(accent, onAccent);
+}
+
+export function getReadableAccentTextColor(accent: string, onAccent: string): string {
+  if (getContrastRatio(accent, onAccent) >= 4.5) return onAccent;
+  return getContrastRatio(accent, '#FFFFFF') > getContrastRatio(accent, '#000000') ? '#FFFFFF' : '#000000';
 }
 
 function linearizeRgbChannel(value: number): number {

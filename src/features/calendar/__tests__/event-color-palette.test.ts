@@ -1,10 +1,10 @@
-import { CALENDAR_COLOR_PRESETS } from '@/constants/calendar-color-presets';
+import { CALENDAR_COLOR_PRESETS, getCalendarColorPreset } from '@/constants/calendar-color-presets';
 import { Colors, resolveCalendarTheme } from '@/constants/theme';
 import {
-  DEFAULT_EVENT_COLOR_ID,
-  EVENT_COLOR_PALETTE,
   getContrastRatio,
   getEventColor,
+  getEventColorPreset,
+  getEventColorText,
 } from '@/constants/event-colors';
 
 jest.mock('@/global.css', () => ({}));
@@ -17,13 +17,11 @@ it('カレンダーの色はすとろりあの12色を同じ順序と名前で�
 });
 
 describe('予定の固定色パレット', () => {
-  it('永続化に使える安定した8色のIDと既定色を提供する', () => {
-    expect(EVENT_COLOR_PALETTE.map((color) => color.id)).toEqual([
-      'blue', 'teal', 'green', 'ochre', 'orange', 'red', 'purple', 'gray',
-    ]);
-    expect(DEFAULT_EVENT_COLOR_ID).toBe('blue');
-    expect(getEventColor('blue', 'light')).toBe(EVENT_COLOR_PALETTE[0].light);
-    expect(getEventColor('blue', 'dark')).toBe(EVENT_COLOR_PALETTE[0].dark);
+  it.each([
+    ['blue', 'umi'], ['teal', 'ramune'], ['green', 'wakaba'], ['ochre', 'himawari'],
+    ['orange', 'mikan'], ['red', 'tomato'], ['purple', 'tasogare'], ['gray', 'matcha'],
+  ] as const)('以前の %s は共通プリセットの %s で表示する', (legacyId, id) => {
+    expect(getEventColorPreset(legacyId)).toBe(getCalendarColorPreset(id));
   });
 
   it.each(['light', 'dark'] as const)('%sで既定の予定色はアクセントと一致し、明示した青を保持する', (scheme) => {
@@ -47,27 +45,8 @@ describe('予定の固定色パレット', () => {
       for (const background of [theme.background, theme.backgroundElement, theme.backgroundSelected, theme.calendarOverlay]) {
         expect(getContrastRatio(theme.calendarAccentText, background)).toBeGreaterThanOrEqual(4.5);
       }
-      expect(getEventColor('red', scheme)).toBe(EVENT_COLOR_PALETTE.find((color) => color.id === 'red')?.[scheme]);
-    }
-  });
-
-  it('各IDに利用者向けの固定色名を持つ', () => {
-    expect(EVENT_COLOR_PALETTE.map(({ id, label }) => [id, label])).toEqual([
-      ['blue', '青'],
-      ['teal', '青緑'],
-      ['green', '緑'],
-      ['ochre', '黄土'],
-      ['orange', '橙'],
-      ['red', '赤'],
-      ['purple', '紫'],
-      ['gray', '灰'],
-    ]);
-  });
-
-  it('テーマ背景色を文字色にしたとき全色が4.5対1以上のコントラストを持つ', () => {
-    for (const color of EVENT_COLOR_PALETTE) {
-      expect(getContrastRatio(color.light, Colors.light.background)).toBeGreaterThanOrEqual(4.5);
-      expect(getContrastRatio(color.dark, Colors.dark.background)).toBeGreaterThanOrEqual(4.5);
+      expect(getEventColor(swatch.id, scheme)).toBe(swatch[scheme].accent);
+      expect(getContrastRatio(swatch[scheme].accent, getEventColorText(swatch.id, scheme))).toBeGreaterThanOrEqual(4.5);
     }
   });
 

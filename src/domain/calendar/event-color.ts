@@ -1,24 +1,14 @@
 import type { Result } from '@/domain/shared/result';
+import { isLegacyEventColorId, isPrimaryCalendarColorId, type LegacyEventColorId, type PrimaryCalendarColorId } from './calendar-color';
 
-export const EVENT_COLOR_IDS = [
-  'blue',
-  'teal',
-  'green',
-  'ochre',
-  'orange',
-  'red',
-  'purple',
-  'gray',
-] as const;
+export type EventColorId = PrimaryCalendarColorId | LegacyEventColorId;
 
-export type EventColorId = (typeof EVENT_COLOR_IDS)[number];
+// 旧DBの既定カレンダー色を読み分けるためのseed値。
+export const DEFAULT_EVENT_COLOR_ID = 'blue' satisfies EventColorId;
 
-export const DEFAULT_EVENT_COLOR_ID: EventColorId = 'blue';
 export function parseEventColorId(
   value: unknown,
 ): Result<EventColorId, Readonly<{ field: string; message: string }>> {
-  if (typeof value === 'string' && EVENT_COLOR_IDS.some((id) => id === value)) {
-    return { ok: true, value: value as EventColorId };
-  }
+  if (isPrimaryCalendarColorId(value) || isLegacyEventColorId(value)) return { ok: true, value };
   return { ok: false, error: { field: 'colorId', message: 'unknown event color id' } };
 }

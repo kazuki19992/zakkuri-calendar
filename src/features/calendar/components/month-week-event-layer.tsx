@@ -1,7 +1,7 @@
 import { getCalendarEventAction, type CalendarEventActions } from '../calendar-event-actions';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
-import { getEventColor } from '@/constants/event-colors';
+import { getEventColor, getEventColorText } from '@/constants/event-colors';
 import { Radii, Spacing, Typography } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { MonthEventSegmentViewModel, MonthWeekViewModel } from '../month-view-model';
@@ -44,7 +44,7 @@ export function MonthWeekEventLayer({ week, onOpenDay, onEditEvent, onOpenExtern
             const color = item.colorId === null ? theme.calendarEvent : getEventColor(item.colorId, scheme);
             const isOpaque = item.opacityStops.every((stop) => stop.opacity === 1);
             const hasOpaqueEnd = item.alignLabelToEnd && item.opacityStops.at(-1)?.opacity === 1;
-            const eventText = item.colorId === null ? theme.calendarEventText : theme.background;
+            const eventText = item.colorId === null ? theme.calendarEventText : getEventColorText(item.colorId, scheme);
             const labelColor = isOpaque || hasOpaqueEnd ? eventText : theme.text;
             const edges = [item.startsInWeek && styles.start, item.endsInWeek && styles.end];
             const testID = `month-calendar.event-block.${item.id}`;
@@ -108,8 +108,8 @@ const styles = StyleSheet.create({
   },
   pressed: { opacity: 0.65 },
   savedOutline: { ...StyleSheet.absoluteFill, borderWidth: 2 },
-  start: { borderTopLeftRadius: Radii.small, borderBottomLeftRadius: Radii.small },
-  end: { borderTopRightRadius: Radii.small, borderBottomRightRadius: Radii.small },
+  start: { borderTopLeftRadius: Radii.monthEvent, borderBottomLeftRadius: Radii.monthEvent },
+  end: { borderTopRightRadius: Radii.monthEvent, borderBottomRightRadius: Radii.monthEvent },
   label: { fontSize: Typography.caption, fontWeight: '600', lineHeight: 14 },
   labelAlignEnd: { textAlign: 'right' },
   more: {

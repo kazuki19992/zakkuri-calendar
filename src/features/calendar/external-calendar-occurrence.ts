@@ -34,7 +34,7 @@ export function createExternalCalendarOccurrence(
     isRecurring: event.seriesId !== null,
     occurrenceIdentity: null,
   } as const;
-  const style = { title: event.title, colorId: 'gray' } as const;
+  const style = { title: event.title, colorId: 'matcha' } as const;
   if (event.allDay) {
     return {
       ...identity,

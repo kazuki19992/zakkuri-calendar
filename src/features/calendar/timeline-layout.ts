@@ -139,21 +139,37 @@ export type TimelineItemViewModel = Readonly<{
   height: number;
   overlapIndex: number;
   overlapCount: number;
+  adjacent?: TimelineAdjacency;
   opacityStops: readonly TimelineOpacityStop[];
   isInstant: boolean;
   continuesFromPreviousDay: boolean;
   continuesToNextDay: boolean;
 }>;
 
-/** 最小高と下端補正を、密集判定と実際の描画で一致させる。 */
+type TimelineAdjacency = Readonly<{
+  previous?: Readonly<{ latestTop: number; end: number }>;
+  nextTop?: number;
+}>;
+
+/** 最小高を保てる範囲で隣接する列内の予定と24時の内側に収める。 */
 export function getTimelineItemFrame(item: TimelineItemViewModel, scale: number): Readonly<{ top: number; height: number }> {
-  const height = Math.max(item.height * scale, MIN_EVENT_HEIGHT);
-  return { height, top: Math.min(item.top * scale, Math.max(0, TIMELINE_HEIGHT * scale - height)) };
+  const dayBottom = TIMELINE_HEIGHT * scale;
+  const start = item.top * scale;
+  const minHeight = Math.max(MIN_EVENT_HEIGHT, MIN_EVENT_HEIGHT * scale);
+  const previous = item.adjacent?.previous;
+  const earliestTop = previous === undefined ? 0 : Math.min(
+    start, Math.max(previous.end * scale, previous.latestTop * scale + minHeight),
+  );
+  const nextTop = item.adjacent?.nextTop;
+  const availableHeight = nextTop === undefined ? dayBottom - earliestTop : nextTop * scale - start;
+  const height = Math.min(Math.max(item.height * scale, minHeight), availableHeight);
+  return { height, top: Math.max(earliestTop, Math.min(start, Math.max(0, dayBottom - height))) };
 }
 
-type MutableTimelineItem = Omit<TimelineItemViewModel, 'overlapIndex' | 'overlapCount'> & {
+type MutableTimelineItem = Omit<TimelineItemViewModel, 'overlapIndex' | 'overlapCount' | 'adjacent'> & {
   overlapIndex: number;
   overlapCount: number;
+  adjacent?: TimelineAdjacency;
 };
 
 function formatTemporalLabel(event: CalendarDisplayEvent, definition: TemporalDefinition | null): string {
@@ -220,29 +236,45 @@ export function createOpacityStops(input: Readonly<{
   }));
 }
 
+function overlapEnd(item: TimelineItemViewModel): number {
+  // 瞬間予定は同じ分に始まる予定と同じ列を使えない。
+  return item.isInstant ? item.startMinute + 1 : item.endMinute;
+}
+
 function assignOverlapLanes(items: MutableTimelineItem[]): void {
   let groupStart = 0;
+  let previousGroup: TimelineAdjacency['previous'];
   while (groupStart < items.length) {
     let groupEnd = groupStart + 1;
-    let latestEnd = items[groupStart].startMinute + items[groupStart].height / PIXELS_PER_MINUTE;
+    let latestEnd = overlapEnd(items[groupStart]);
     while (groupEnd < items.length && items[groupEnd].startMinute < latestEnd) {
-      latestEnd = Math.max(
-        latestEnd,
-        items[groupEnd].startMinute + items[groupEnd].height / PIXELS_PER_MINUTE,
-      );
+      latestEnd = Math.max(latestEnd, overlapEnd(items[groupEnd]));
       groupEnd += 1;
     }
 
-    const laneEnds: number[] = [];
+    const lanes: MutableTimelineItem[] = [];
     for (let index = groupStart; index < groupEnd; index += 1) {
       const item = items[index];
-      const lane = laneEnds.findIndex((endMinute) => endMinute <= item.startMinute);
-      item.overlapIndex = lane === -1 ? laneEnds.length : lane;
-      laneEnds[item.overlapIndex] = item.startMinute + item.height / PIXELS_PER_MINUTE;
+      const freeLane = lanes.findIndex((last) => overlapEnd(last) <= item.startMinute);
+      item.overlapIndex = freeLane === -1 ? lanes.length : freeLane;
+      const previous = lanes[item.overlapIndex];
+      if (previous) {
+        previous.adjacent = { ...previous.adjacent, nextTop: item.top };
+        item.adjacent = { previous: { latestTop: previous.top, end: previous.endMinute * PIXELS_PER_MINUTE } };
+      } else if (previousGroup) {
+        item.adjacent = { previous: previousGroup };
+      }
+      lanes[item.overlapIndex] = item;
+    }
+
+    const nextGroup = items[groupEnd];
+    if (nextGroup) {
+      for (const last of lanes) last.adjacent = { ...last.adjacent, nextTop: nextGroup.top };
     }
     for (let index = groupStart; index < groupEnd; index += 1) {
-      items[index].overlapCount = laneEnds.length;
+      items[index].overlapCount = lanes.length;
     }
+    previousGroup = { latestTop: items[groupEnd - 1].top, end: latestEnd * PIXELS_PER_MINUTE };
     groupStart = groupEnd;
   }
 }

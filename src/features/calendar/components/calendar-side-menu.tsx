@@ -6,7 +6,7 @@ import { Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, T
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CALENDAR_COLOR_PRESETS, getCalendarColorPreset } from '@/constants/calendar-color-presets';
 import { DEFAULT_CALENDAR_COLOR_ID, parsePrimaryCalendarColorId } from '@/domain/calendar/calendar-color';
-import { EVENT_COLOR_PALETTE, getEventColor, getEventColorLabel } from '@/constants/event-colors';
+import { getEventColor, getEventColorPreset } from '@/constants/event-colors';
 import { DEFAULT_EVENT_COLOR_ID, type EventColorId } from '@/domain/calendar/event-color';
 import { Radii, Spacing, Typography } from '@/constants/theme';
 import { useCalendarAppearance } from '@/hooks/calendar-appearance-context';
@@ -86,6 +86,11 @@ export function CalendarSideMenu({
   const [colorTargetId, setColorTargetId] = useState<string | null>(null);
   const colorTarget = calendars.find(({ id }) => id === colorTargetId);
   const swatchColor = preset[colorScheme].accent;
+  const colorOptions = CALENDAR_COLOR_PRESETS.map((item) => ({
+    value: item.id,
+    label: item.label,
+    accessory: <View style={[styles.colorDot, { backgroundColor: item[colorScheme].accent }]} />,
+  }));
   const [translateX] = useState(() => new Animated.Value(CLOSED_TRANSLATE_X));
   const closingRef = useRef(false);
   const isBusy = isCalendarVisibilityUpdating;
@@ -142,15 +147,15 @@ export function CalendarSideMenu({
   return (
     <Modal visible={visible} transparent animationType="none" statusBarTranslucent navigationBarTranslucent
       onRequestClose={() => close()}>
-      <Pressable testID="calendar-side-menu.backdrop"
-        style={[styles.backdrop, { backgroundColor: theme.calendarBackdrop }]}
-        accessible={false} onPress={() => close()}>
+      <View style={styles.overlay}>
+        <Pressable testID="calendar-side-menu.backdrop"
+          style={[StyleSheet.absoluteFill, { backgroundColor: theme.calendarBackdrop }]}
+          accessible={false} onPress={() => close()} />
         <AnimatedSafeAreaView testID="calendar-side-menu.panel" accessibilityViewIsModal
           style={[styles.panel, {
             backgroundColor: theme.calendarOverlay,
             transform: [{ translateX }],
-          }]}
-          onStartShouldSetResponder={() => true}>
+          }]}>
           <ScrollView bounces={false} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
             <Text accessibilityRole="header" style={[styles.appName, { color: theme.text }]}>ざっくりカレンダー</Text>
             <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>カレンダー</Text>
@@ -185,7 +190,7 @@ export function CalendarSideMenu({
             </View>
             {calendars.map((calendar) => (
               <View key={calendar.id} style={styles.calendarRow}>
-                <Pressable accessibilityRole="button" accessibilityLabel={`${calendar.name}の色、${getEventColorLabel(calendar.colorId)}`}
+                <Pressable accessibilityRole="button" accessibilityLabel={`${calendar.name}の色、${getEventColorPreset(calendar.colorId).label}`}
                   disabled={calendar.isBusy} onPress={() => setColorTargetId(calendar.id)} style={styles.colorButton}>
                   <View style={[styles.colorDot, { backgroundColor: getEventColor(calendar.colorId, colorScheme) }]} />
                 </Pressable>
@@ -311,31 +316,23 @@ export function CalendarSideMenu({
           </ScrollView>
           {appearance && colorPickerOpen ? (
             <SingleSelectSheet visible={visible} title="カレンダーの色" value={appearance.colorId}
-              options={CALENDAR_COLOR_PRESETS.map((item) => ({
-                value: item.id,
-                label: item.label,
-                accessory: <View style={[styles.colorDot, { backgroundColor: item[colorScheme].accent }]} />,
-              }))}
+              options={colorOptions}
               onSelect={(value) => { void appearance.setColor(value); }}
               onClose={() => setColorPickerOpen(false)} />
           ) : null}
           {colorTarget ? (
-            <SingleSelectSheet visible={visible} title={`${colorTarget.name}の色`} value={colorTarget.colorId}
-              options={EVENT_COLOR_PALETTE.map((item) => ({
-                value: item.id,
-                label: item.label,
-                accessory: <View style={[styles.colorDot, { backgroundColor: item[colorScheme] }]} />,
-              }))}
+            <SingleSelectSheet visible={visible} title={`${colorTarget.name}の色`} value={getEventColorPreset(colorTarget.colorId).id}
+              options={colorOptions}
               onSelect={colorTarget.setColor} onClose={() => setColorTargetId(null)} />
           ) : null}
         </AnimatedSafeAreaView>
-      </Pressable>
+      </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1 },
+  overlay: { flex: 1 },
   panel: {
     width: '80%',
     maxWidth: 360,

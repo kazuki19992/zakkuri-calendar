@@ -82,8 +82,9 @@ describe('実SQLiteによるMVP保存回帰', () => {
     await migrateDatabase(database, environment);
     const repositories = createRepositoryContainer(database);
     const work = await repositories.calendars.create({ id: 'personal-work', name: ' 仕事 ', colorId: 'purple', now });
+    await repositories.calendars.setColor(work.id, 'asatsuyu', now);
     await repositories.events.create(aggregate);
-    await repositories.events.create({ event: { ...event, id: 'work-event', title: '仕事の予定', calendarId: work.id }, reminders: [] });
+    await repositories.events.create({ event: { ...event, colorId: 'sakura', id: 'work-event', title: '仕事の予定', calendarId: work.id }, reminders: [] });
     const source = { source: 'google', calendarId: 'connected-google' } as const;
     expect(await repositories.settings.getExternalCalendarDisplay(source)).toEqual({ colorId: null, visible: true });
     await repositories.settings.setExternalCalendarDisplay(source, { colorId: 'orange', visible: false }, now);
@@ -92,7 +93,8 @@ describe('実SQLiteによるMVP保存回帰', () => {
     await connection.close();
     connection = await openNodeSqliteDatabase(join(directory, 'synthetic.db'));
     const reopened = createRepositoryContainer(connection.database);
-    expect((await reopened.calendars.list()).map(({ name }) => name)).toEqual(['マイカレンダー', '仕事']);
+    expect(await reopened.calendars.list()).toMatchObject([{ name: 'マイカレンダー' }, { name: '仕事', colorId: 'asatsuyu' }]);
+    expect(await reopened.events.getById('work-event')).toMatchObject({ event: { colorId: 'sakura' } });
     expect(await reopened.temporalDefinitions.getById('personal-work:morning')).not.toBeNull();
     expect(await reopened.events.getById(event.id)).toEqual(aggregate);
     const { schedule } = await reopened.events.readTemporalSchedule(null, '2026-12-31', '2027-01-01');

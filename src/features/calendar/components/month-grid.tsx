@@ -1,12 +1,12 @@
 import type { CalendarEventActions } from '../calendar-event-actions';
 import { Spacing, Typography } from '@/constants/theme';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useTheme } from '@/hooks/use-theme';
 import type { MonthDayViewModel, MonthWeekViewModel } from '../month-view-model';
 import { MONTH_DAY_HEADER_HEIGHT, MONTH_HOLIDAY_LINE_HEIGHT, MonthDayCell } from './month-day-cell';
 import type { SavedCalendarEvent } from '../calendar-refresh-context';
 import { MonthWeekEventLayer } from './month-week-event-layer';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 const weekdayLabels = ['日', '月', '火', '水', '木', '金', '土'] as const;
 
@@ -24,9 +24,11 @@ export type MonthGridProps = Readonly<{
 
 export function MonthGrid({ days, onSelectDate, weekModels, onOpenDay, onEditEvent, onOpenExternalEvent, renderDayPreview, savedEvent, variant = 'month' }: MonthGridProps) {
   const theme = useTheme();
+  const { fontScale } = useWindowDimensions();
   const firstWeekday = days[0]?.weekday ?? 1;
   const weekdays = Array.from({ length: 7 }, (_, index) => (firstWeekday + index) % 7);
   const dayWeeks = Array.from({ length: 6 }, (_, index) => days.slice(index * 7, index * 7 + 7));
+  const [weekHeight, setWeekHeight] = useState<number>();
   return (
     <View testID="month-calendar" style={variant === 'month' ? styles.monthGrid : undefined}>
       <View style={[styles.weekdays, { borderBottomColor: theme.calendarBorder }, variant === 'month' && { backgroundColor: theme.backgroundElement }] }>
@@ -37,14 +39,19 @@ export function MonthGrid({ days, onSelectDate, weekModels, onOpenDay, onEditEve
           </Text>
         ))}
       </View>
-      {dayWeeks.map((week, index) => (
-        <View key={index} testID="month-calendar.week" style={[styles.week, variant === 'month' && [styles.monthWeek, { borderColor: theme.controlBorder }]]}>
-          {week.map((day) => <MonthDayCell key={day.date} day={day} variant={variant} onPress={onSelectDate} onOpenDay={onOpenDay} renderDayPreview={renderDayPreview} />)}
-          {variant === 'month' && onOpenDay !== undefined && weekModels?.[index] !== undefined ? <MonthWeekEventLayer week={weekModels[index]} onOpenDay={onOpenDay} onEditEvent={onEditEvent} onOpenExternalEvent={onOpenExternalEvent}
-            savedEvent={savedEvent} headerHeight={MONTH_DAY_HEADER_HEIGHT
-              + (week.some((day) => day.holidayName !== null) ? MONTH_HOLIDAY_LINE_HEIGHT : 0)} /> : null}
-        </View>
-      ))}
+      {dayWeeks.map((week, index) => {
+        const headerHeight = MONTH_DAY_HEADER_HEIGHT
+          + (week.some((day) => day.holidayName !== null) ? MONTH_HOLIDAY_LINE_HEIGHT : 0);
+        const availableHeight = weekHeight === undefined ? undefined : weekHeight - headerHeight - StyleSheet.hairlineWidth;
+        return (
+          <View key={index} testID="month-calendar.week" style={[styles.week, variant === 'month' && [styles.monthWeek, { borderColor: theme.controlBorder }]]}
+            onLayout={variant === 'month' && index === 0 ? (event) => setWeekHeight(event.nativeEvent.layout.height) : undefined}>
+            {week.map((day) => <MonthDayCell key={day.date} day={day} variant={variant} onPress={onSelectDate} onOpenDay={onOpenDay} renderDayPreview={renderDayPreview} />)}
+            {variant === 'month' && onOpenDay !== undefined && weekModels?.[index] !== undefined ? <MonthWeekEventLayer week={weekModels[index]} onOpenDay={onOpenDay} onEditEvent={onEditEvent} onOpenExternalEvent={onOpenExternalEvent}
+              savedEvent={savedEvent} headerHeight={headerHeight} availableHeight={availableHeight} fontScale={fontScale} /> : null}
+          </View>
+        );
+      })}
     </View>
   );
 }

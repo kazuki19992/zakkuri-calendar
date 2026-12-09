@@ -1,4 +1,4 @@
-import { render, userEvent } from '@testing-library/react-native';
+import { fireEvent, render, userEvent } from '@testing-library/react-native';
 import { Platform, StyleSheet } from 'react-native';
 import type { ReactNode } from 'react';
 import type { ViewProps } from 'react-native';
@@ -120,6 +120,85 @@ describe('独自月カレンダー表示', () => {
     }));
     await view.rerender(renderGrid(busyWeeks));
     expect(view.getByTestId(id)).toHaveStyle(radii);
+  });
+
+  it('祝日や予定の密度が異なる月に切り替えても予定帯の高さを15ptに保つ', async () => {
+    const days = createDays();
+    const originalWeeks = createWeeks(days);
+    const [event] = originalWeeks[3].segments;
+    const weeks = originalWeeks.map((week, index) => {
+      if (index === 0) return { ...week, segments: [{ ...event, id: 'ordinary-week', weekIndex: 0 }] };
+      if (index === 3) return {
+        ...week,
+        days: week.days.map((day) => ({ ...day, hiddenEventCount: 0 })),
+        segments: [event, ...[1, 2].map((lane) => ({ ...event, id: `holiday-week-${lane}`, lane }))],
+      };
+      return week;
+    });
+    const renderGrid = (models: readonly MonthWeekViewModel[]) =>
+      <MonthGrid days={days} weekModels={models} onSelectDate={jest.fn()} onOpenDay={jest.fn()} />;
+    const view = await render(renderGrid(weeks));
+    const firstWeek = view.getAllByTestId('month-calendar.week')[0];
+    const setWeekHeight = (height: number) => fireEvent(firstWeek, 'layout', { nativeEvent: { layout: { height } } });
+    const ordinaryBlock = view.getByTestId('month-calendar.event-block.ordinary-week');
+    const lastHolidayBlock = view.getByTestId('month-calendar.event-block.holiday-week-2');
+
+    await setWeekHeight(88);
+    expect(ordinaryBlock).toHaveStyle({ height: 15 });
+    expect(lastHolidayBlock).toHaveStyle({ height: 15 });
+    expect(view.queryByRole('button', { name: /^他/ })).toBeNull();
+
+    await view.rerender(renderGrid(originalWeeks));
+    await setWeekHeight(132);
+    expect(view.getByTestId('month-calendar.event-block.series-1:recurrence:2026-09-21')).toHaveStyle({ height: 15 });
+  });
+
+  it.each([
+    { fontScale: 1, overflowHeight: 14, fontSize: 12, lineHeight: 14 },
+    { fontScale: 1.5, overflowHeight: 21, fontSize: 12 * (15 / 14), lineHeight: 15 },
+  ])('文字倍率$fontScaleを他N件の予約高に反映し、予定帯のタイトルに15pt以内の行高を渡す',
+  async ({ fontScale, overflowHeight, fontSize, lineHeight }) => {
+    const native = jest.requireActual<typeof import('react-native')>('react-native');
+    const dimensions = jest.spyOn(native, 'useWindowDimensions')
+      .mockReturnValue({ width: 430, height: 932, scale: 3, fontScale });
+    try {
+      const days = createDays();
+      const view = await render(<MonthGrid days={days} weekModels={createWeeks(days)}
+        onSelectDate={jest.fn()} onOpenDay={jest.fn()} />);
+      await fireEvent(view.getAllByTestId('month-calendar.week')[0], 'layout', {
+        nativeEvent: { layout: { height: 114 } },
+      });
+
+      const overflowButton = view.getByRole('button', { name: '他1件、2026年9月21日の予定を開く' });
+      expect(overflowButton.parent).toHaveStyle({ height: overflowHeight });
+      expect(view.getByTestId('month-calendar.event-block.series-1:recurrence:2026-09-21')).toHaveStyle({ height: 15 });
+      const eventTitle = view.getByText('10:00 通院');
+      expect(eventTitle.props.allowFontScaling).toBe(false);
+      expect(eventTitle).toHaveStyle({ lineHeight, fontSize });
+    } finally {
+      dimensions.mockRestore();
+    }
+  });
+
+  it('収まらない予定帯を、またがる日ごとの他N件へ加える', async () => {
+    const days = createDays();
+    const weeks = createWeeks(days).map((week, index) => index === 3 ? {
+      ...week,
+      segments: [...week.segments, { ...week.segments[0], id: 'second', lane: 1 },
+        { ...week.segments[0], id: 'third', lane: 2 }],
+    } : week);
+    const openDay = jest.fn();
+    const view = await render(<MonthGrid days={days} weekModels={weeks} onSelectDate={jest.fn()} onOpenDay={openDay} />);
+    await fireEvent(view.getAllByTestId('month-calendar.week')[0], 'layout', {
+      nativeEvent: { layout: { height: 100 } },
+    });
+
+    expect(view.getByTestId('month-calendar.event-block.second')).toHaveStyle({ height: 15 });
+    expect(view.queryByTestId('month-calendar.event-block.third')).toBeNull();
+    expect(view.getByRole('button', { name: '他2件、2026年9月21日の予定を開く' })).toBeOnTheScreen();
+    await fireEvent.press(view.getByRole('button', { name: '他1件、2026年9月22日の予定を開く' }));
+    expect(openDay).toHaveBeenCalledWith('2026-09-22');
+    expect(view.queryByRole('button', { name: /2026年9月24日の予定を開く$/ })).toBeNull();
   });
 
   it('不透明な月表示の予定帯は指定色で塗り、週をまたぐ辺の角を丸めない', async () => {

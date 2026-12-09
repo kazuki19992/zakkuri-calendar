@@ -1,4 +1,4 @@
-import { render, userEvent } from '@testing-library/react-native';
+import { fireEvent, render, userEvent } from '@testing-library/react-native';
 import { Platform, StyleSheet } from 'react-native';
 import type { ReactNode } from 'react';
 import type { ViewProps } from 'react-native';
@@ -120,6 +120,34 @@ describe('独自月カレンダー表示', () => {
     }));
     await view.rerender(renderGrid(busyWeeks));
     expect(view.getByTestId(id)).toHaveStyle(radii);
+  });
+
+  it('祝日や他N件がある週も同じ高さで予定帯を表示し、画面の高さに合わせて全週を調整する', async () => {
+    const days = createDays();
+    const originalWeeks = createWeeks(days);
+    const [event] = originalWeeks[3].segments;
+    const weeks = originalWeeks.map((week, index) => {
+      if (index === 0) return { ...week, segments: [{ ...event, id: 'ordinary-week', weekIndex: 0 }] };
+      if (index === 3) return {
+        ...week,
+        segments: [event, ...[1, 2].map((lane) => ({ ...event, id: `holiday-week-${lane}`, lane }))],
+      };
+      return week;
+    });
+    const view = await render(<MonthGrid days={days} weekModels={weeks} onSelectDate={jest.fn()} onOpenDay={jest.fn()} />);
+    const firstWeek = view.getAllByTestId('month-calendar.week')[0];
+    const setWeekHeight = (height: number) => fireEvent(firstWeek, 'layout', { nativeEvent: { layout: { height } } });
+    const ordinaryBlock = view.getByTestId('month-calendar.event-block.ordinary-week');
+    const lastHolidayBlock = view.getByTestId('month-calendar.event-block.holiday-week-2');
+
+    await setWeekHeight(114);
+    expect(ordinaryBlock).toHaveStyle({ height: 19 });
+    expect(lastHolidayBlock).toHaveStyle({ height: 19 });
+    expect(view.getByRole('button', { name: '他1件、2026年9月21日の予定を開く' })).toBeOnTheScreen();
+
+    await setWeekHeight(132);
+    expect(ordinaryBlock).toHaveStyle({ height: 22 });
+    expect(lastHolidayBlock).toHaveStyle({ height: 22 });
   });
 
   it('不透明な月表示の予定帯は指定色で塗り、週をまたぐ辺の角を丸めない', async () => {

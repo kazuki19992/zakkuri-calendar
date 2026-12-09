@@ -7,6 +7,25 @@ import { useTheme } from '@/hooks/use-theme';
 import type { MonthEventSegmentViewModel, MonthWeekViewModel } from '../month-view-model';
 import type { SavedCalendarEvent } from '../calendar-refresh-context';
 
+const eventLanes = [0, 1, 2] as const;
+const EVENT_MAX_HEIGHT = 22;
+const EVENT_ROW_GAP = 1;
+const OVERFLOW_ROW_HEIGHT = 14;
+
+function hasHiddenEvents(week: MonthWeekViewModel): boolean {
+  return week.days.some((day) => day.hiddenEventCount > 0);
+}
+
+export function getMonthWeekEventHeight(week: MonthWeekViewModel, availableHeight: number): number {
+  const hasOverflow = hasHiddenEvents(week);
+  const laneCount = hasOverflow ? eventLanes.length : week.segments.reduce((count, item) =>
+    Math.max(count, item.lane + 1), 0);
+  if (laneCount === 0) return EVENT_MAX_HEIGHT;
+  const laneSpace = availableHeight - (hasOverflow ? OVERFLOW_ROW_HEIGHT : 0);
+  // 整数ptに切り下げ、隣の行にはみ出さずに帯の高さを揃える。
+  return Math.max(0, Math.min(EVENT_MAX_HEIGHT, Math.floor(laneSpace / laneCount - EVENT_ROW_GAP)));
+}
+
 function blockStyle(item: MonthEventSegmentViewModel) {
   return {
     left: `${(item.startWeekday / 7) * 100}%` as const,
@@ -24,9 +43,10 @@ function withOpacity(color: string, opacity: number): string {
   return color;
 }
 
-export function MonthWeekEventLayer({ week, onOpenDay, onEditEvent, onOpenExternalEvent, savedEvent, headerHeight }: Readonly<{
+export function MonthWeekEventLayer({ week, onOpenDay, onEditEvent, onOpenExternalEvent, savedEvent, headerHeight, eventHeight }: Readonly<{
   week: MonthWeekViewModel;
   headerHeight: number;
+  eventHeight: number | undefined;
   savedEvent?: SavedCalendarEvent | null;
   onOpenDay(date: string): void;
   onEditEvent?(id: string, originalOccurrenceDate?: string): void;
@@ -34,12 +54,13 @@ export function MonthWeekEventLayer({ week, onOpenDay, onEditEvent, onOpenExtern
 }>) {
   const theme = useTheme();
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
-  const hasOverflow = week.days.some((day) => day.hiddenEventCount > 0);
+  const hasOverflow = hasHiddenEvents(week);
 
   return (
     <View pointerEvents="box-none" style={[styles.layer, { top: headerHeight }]}>
-      {[0, 1, 2].map((lane) => (
-        <View key={lane} pointerEvents="box-none" style={styles.lane}>
+      {eventLanes.map((lane) => (
+        <View key={lane} pointerEvents="box-none" style={[styles.lane,
+          eventHeight === undefined ? styles.flexLane : { height: eventHeight + EVENT_ROW_GAP }]}>
           {week.segments.filter((item) => item.lane === lane).map((item) => {
             const color = item.colorId === null ? theme.calendarEvent : getEventColor(item.colorId, scheme);
             const isOpaque = item.opacityStops.every((stop) => stop.opacity === 1);
@@ -55,7 +76,8 @@ export function MonthWeekEventLayer({ week, onOpenDay, onEditEvent, onOpenExtern
               <Pressable key={item.id} testID={testID}
                 accessibilityRole="button" accessibilityLabel={item.accessibilityLabel}
                 onPress={getCalendarEventAction(item, { onEditEvent, onOpenExternalEvent })}
-                style={({ pressed }) => [styles.block, blockStyle(item), edges,
+                style={({ pressed }) => [styles.block,
+                  eventHeight === undefined ? styles.unmeasuredBlock : { height: eventHeight }, blockStyle(item), edges,
                   isOpaque && { backgroundColor: color }, pressed && styles.pressed]}
               >
                 {!isOpaque ? <LinearGradient testID={`${testID}.gradient`}
@@ -78,7 +100,8 @@ export function MonthWeekEventLayer({ week, onOpenDay, onEditEvent, onOpenExtern
         </View>
       ))}
       {hasOverflow ? (
-        <View pointerEvents="box-none" style={styles.lane}>
+        <View pointerEvents="box-none" style={[styles.lane,
+          eventHeight === undefined ? styles.flexLane : { height: OVERFLOW_ROW_HEIGHT }]}>
           {week.days.map((day, index) => day.hiddenEventCount > 0 ? (
             <Pressable key={day.date}
               accessibilityRole="button" accessibilityLabel={`他${day.hiddenEventCount}件、${formatJapaneseDate(day.date)}の予定を開く`}
@@ -95,17 +118,17 @@ export function MonthWeekEventLayer({ week, onOpenDay, onEditEvent, onOpenExtern
 
 const styles = StyleSheet.create({
   layer: { ...StyleSheet.absoluteFill },
-  lane: { flex: 1, position: 'relative' },
+  lane: { position: 'relative' },
+  flexLane: { flex: 1 },
   block: {
     position: 'absolute',
     top: 0,
-    bottom: 1,
-    maxHeight: 22,
     paddingHorizontal: Spacing.one,
     minWidth: 0,
     justifyContent: 'center',
     overflow: 'hidden',
   },
+  unmeasuredBlock: { bottom: EVENT_ROW_GAP, maxHeight: EVENT_MAX_HEIGHT },
   pressed: { opacity: 0.65 },
   savedOutline: { ...StyleSheet.absoluteFill, borderWidth: 2 },
   start: { borderTopLeftRadius: Radii.monthEvent, borderBottomLeftRadius: Radii.monthEvent },

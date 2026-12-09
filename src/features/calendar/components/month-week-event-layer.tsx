@@ -15,11 +15,6 @@ const EVENT_LANE_HEIGHT = EVENT_HEIGHT + EVENT_ROW_GAP;
 const OVERFLOW_LINE_HEIGHT = 12;
 const OVERFLOW_ROW_PADDING = 2;
 
-export function getMonthOverflowRowHeight(fontScale: number): number {
-  // Textが適用する文字倍率を、行の予約高にも反映する。
-  return Math.ceil((OVERFLOW_LINE_HEIGHT + OVERFLOW_ROW_PADDING) * Math.max(1, fontScale));
-}
-
 function getVisibleLaneCount(availableHeight: number): number {
   return Math.max(0, Math.min(eventLanes.length, Math.floor(availableHeight / EVENT_LANE_HEIGHT)));
 }
@@ -41,11 +36,11 @@ function withOpacity(color: string, opacity: number): string {
   return color;
 }
 
-export function MonthWeekEventLayer({ week, onOpenDay, onEditEvent, onOpenExternalEvent, savedEvent, headerHeight, availableHeight, overflowRowHeight }: Readonly<{
+export function MonthWeekEventLayer({ week, onOpenDay, onEditEvent, onOpenExternalEvent, savedEvent, headerHeight, availableHeight, fontScale }: Readonly<{
   week: MonthWeekViewModel;
   headerHeight: number;
   availableHeight?: number;
-  overflowRowHeight: number;
+  fontScale: number;
   savedEvent?: SavedCalendarEvent | null;
   onOpenDay(date: string): void;
   onEditEvent?(id: string, originalOccurrenceDate?: string): void;
@@ -53,6 +48,11 @@ export function MonthWeekEventLayer({ week, onOpenDay, onEditEvent, onOpenExtern
 }>) {
   const theme = useTheme();
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
+  // AndroidのTextでは倍率上限が行高に適用されないため、文字と行高に同じ倍率を明示する。
+  const labelScale = Math.min(fontScale, EVENT_HEIGHT / EVENT_LABEL_LINE_HEIGHT);
+  const labelSize = { fontSize: Typography.caption * labelScale, lineHeight: EVENT_LABEL_LINE_HEIGHT * labelScale };
+  // 「他N件」はTextが適用する文字倍率に合わせて行の高さを確保する。
+  const overflowRowHeight = Math.ceil((OVERFLOW_LINE_HEIGHT + OVERFLOW_ROW_PADDING) * Math.max(1, fontScale));
   const laneSpace = availableHeight ?? Infinity;
   const maxVisibleLanes = getVisibleLaneCount(laneSpace + EVENT_ROW_GAP);
   const hasOverflow = week.days.some((day) => day.hiddenEventCount > 0)
@@ -92,8 +92,9 @@ export function MonthWeekEventLayer({ week, onOpenDay, onEditEvent, onOpenExtern
                 /> : null}
                 {isSaved ? <View pointerEvents="none" testID={`${testID}.saved`}
                   style={[styles.savedOutline, edges, { borderColor: theme.calendarAccent }]} /> : null}
-                <Text numberOfLines={1} maxFontSizeMultiplier={EVENT_HEIGHT / EVENT_LABEL_LINE_HEIGHT} style={[
+                <Text numberOfLines={1} allowFontScaling={false} style={[
                   styles.label,
+                  labelSize,
                   { color: labelColor },
                   item.alignLabelToEnd && styles.labelAlignEnd,
                 ]}>{item.spanDays === 1 || item.externalEvent !== undefined ? title : `${item.temporalLabel} ${title}`}</Text>
@@ -140,7 +141,7 @@ const styles = StyleSheet.create({
   savedOutline: { ...StyleSheet.absoluteFill, borderWidth: 2 },
   start: { borderTopLeftRadius: Radii.monthEvent, borderBottomLeftRadius: Radii.monthEvent },
   end: { borderTopRightRadius: Radii.monthEvent, borderBottomRightRadius: Radii.monthEvent },
-  label: { fontSize: Typography.caption, fontWeight: '600', lineHeight: EVENT_LABEL_LINE_HEIGHT, includeFontPadding: false },
+  label: { fontWeight: '600', includeFontPadding: false },
   labelAlignEnd: { textAlign: 'right' },
   more: {
     position: 'absolute',

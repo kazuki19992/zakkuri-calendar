@@ -5,7 +5,7 @@ import { useTheme } from '@/hooks/use-theme';
 import type { MonthDayViewModel, MonthWeekViewModel } from '../month-view-model';
 import { MONTH_DAY_HEADER_HEIGHT, MONTH_HOLIDAY_LINE_HEIGHT, MonthDayCell } from './month-day-cell';
 import type { SavedCalendarEvent } from '../calendar-refresh-context';
-import { getMonthOverflowRowHeight, MonthWeekEventLayer } from './month-week-event-layer';
+import { MonthWeekEventLayer } from './month-week-event-layer';
 import { useState, type ReactNode } from 'react';
 
 const weekdayLabels = ['日', '月', '火', '水', '木', '金', '土'] as const;
@@ -25,7 +25,6 @@ export type MonthGridProps = Readonly<{
 export function MonthGrid({ days, onSelectDate, weekModels, onOpenDay, onEditEvent, onOpenExternalEvent, renderDayPreview, savedEvent, variant = 'month' }: MonthGridProps) {
   const theme = useTheme();
   const { fontScale } = useWindowDimensions();
-  const overflowRowHeight = getMonthOverflowRowHeight(fontScale);
   const firstWeekday = days[0]?.weekday ?? 1;
   const weekdays = Array.from({ length: 7 }, (_, index) => (firstWeekday + index) % 7);
   const dayWeeks = Array.from({ length: 6 }, (_, index) => days.slice(index * 7, index * 7 + 7));
@@ -49,7 +48,7 @@ export function MonthGrid({ days, onSelectDate, weekModels, onOpenDay, onEditEve
             onLayout={variant === 'month' && index === 0 ? (event) => setWeekHeight(event.nativeEvent.layout.height) : undefined}>
             {week.map((day) => <MonthDayCell key={day.date} day={day} variant={variant} onPress={onSelectDate} onOpenDay={onOpenDay} renderDayPreview={renderDayPreview} />)}
             {variant === 'month' && onOpenDay !== undefined && weekModels?.[index] !== undefined ? <MonthWeekEventLayer week={weekModels[index]} onOpenDay={onOpenDay} onEditEvent={onEditEvent} onOpenExternalEvent={onOpenExternalEvent}
-              savedEvent={savedEvent} headerHeight={headerHeight} availableHeight={availableHeight} overflowRowHeight={overflowRowHeight} /> : null}
+              savedEvent={savedEvent} headerHeight={headerHeight} availableHeight={availableHeight} fontScale={fontScale} /> : null}
           </View>
         );
       })}

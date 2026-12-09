@@ -153,7 +153,7 @@ describe('独自月カレンダー表示', () => {
     expect(view.getByTestId('month-calendar.event-block.series-1:recurrence:2026-09-21')).toHaveStyle({ height: 15 });
   });
 
-  it('文字を1.5倍にしても他N件の行に拡大した文字の高さを確保する', async () => {
+  it('文字倍率1.5倍を他N件の予約高に反映し、予定帯のタイトルには倍率の上限を渡す', async () => {
     const native = jest.requireActual<typeof import('react-native')>('react-native');
     const dimensions = jest.spyOn(native, 'useWindowDimensions')
       .mockReturnValue({ width: 430, height: 932, scale: 3, fontScale: 1.5 });
@@ -168,6 +168,10 @@ describe('独自月カレンダー表示', () => {
       const overflowButton = view.getByRole('button', { name: '他1件、2026年9月21日の予定を開く' });
       expect(overflowButton.parent).toHaveStyle({ height: 21 });
       expect(view.getByTestId('month-calendar.event-block.series-1:recurrence:2026-09-21')).toHaveStyle({ height: 15 });
+      const eventTitle = view.getByText('10:00 通院');
+      const { lineHeight } = StyleSheet.flatten(eventTitle.props.style);
+      expect(eventTitle.props.maxFontSizeMultiplier).toBeGreaterThanOrEqual(1);
+      expect(lineHeight * eventTitle.props.maxFontSizeMultiplier).toBeLessThanOrEqual(15);
     } finally {
       dimensions.mockRestore();
     }

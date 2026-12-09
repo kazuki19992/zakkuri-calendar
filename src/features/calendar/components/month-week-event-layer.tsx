@@ -9,6 +9,7 @@ import type { SavedCalendarEvent } from '../calendar-refresh-context';
 
 const eventLanes = [0, 1, 2] as const;
 const EVENT_HEIGHT = 15;
+const EVENT_LABEL_LINE_HEIGHT = 14;
 const EVENT_ROW_GAP = 1;
 const EVENT_LANE_HEIGHT = EVENT_HEIGHT + EVENT_ROW_GAP;
 const OVERFLOW_LINE_HEIGHT = 12;
@@ -91,7 +92,7 @@ export function MonthWeekEventLayer({ week, onOpenDay, onEditEvent, onOpenExtern
                 /> : null}
                 {isSaved ? <View pointerEvents="none" testID={`${testID}.saved`}
                   style={[styles.savedOutline, edges, { borderColor: theme.calendarAccent }]} /> : null}
-                <Text numberOfLines={1} style={[
+                <Text numberOfLines={1} maxFontSizeMultiplier={EVENT_HEIGHT / EVENT_LABEL_LINE_HEIGHT} style={[
                   styles.label,
                   { color: labelColor },
                   item.alignLabelToEnd && styles.labelAlignEnd,
@@ -139,7 +140,7 @@ const styles = StyleSheet.create({
   savedOutline: { ...StyleSheet.absoluteFill, borderWidth: 2 },
   start: { borderTopLeftRadius: Radii.monthEvent, borderBottomLeftRadius: Radii.monthEvent },
   end: { borderTopRightRadius: Radii.monthEvent, borderBottomRightRadius: Radii.monthEvent },
-  label: { fontSize: Typography.caption, fontWeight: '600', lineHeight: 14 },
+  label: { fontSize: Typography.caption, fontWeight: '600', lineHeight: EVENT_LABEL_LINE_HEIGHT, includeFontPadding: false },
   labelAlignEnd: { textAlign: 'right' },
   more: {
     position: 'absolute',
